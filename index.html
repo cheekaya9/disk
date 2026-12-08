@@ -7538,13 +7538,14 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         return false;
     }
 
-    // الأدوار التي لها صفحات مستقلة لم تُنقل إلى هذا المستودع بعد
-    const ROLES_WITHOUT_PAGE = ['rep', 'follower', 'sender'];
+    // الدخول لصفحة التسكين مسموح فقط لـ: المدير (admin/manager) والمشرف (supervisor) ومدخل البيانات (user)
+    const ALLOWED_LOGIN_ROLES = ['admin', 'manager', 'supervisor', 'user'];
+    const ROLE_ACCESS_MSG = 'الدخول إلى صفحة تسكين الشحنات متاح فقط للمدير والمشرف ومدخل البيانات';
     async function completeLogin(profile, authData, welcome) {
         if (authData) applySessionData(authData);
         if (!profile) { signOutSession(); throw new Error('الحساب غير موجود. الرجاء التواصل مع الإدارة'); }
         if (profile.approved !== true) { signOutSession(); throw new Error('الحساب غير مفعل. الرجاء التواصل مع الإدارة'); }
-        if (ROLES_WITHOUT_PAGE.indexOf(profile.role) >= 0) { signOutSession(); throw new Error('صفحة هذا النوع من الحسابات غير متاحة في هذا الإصدار. الدخول متاح للإدارة والمشرفين'); }
+        if (ALLOWED_LOGIN_ROLES.indexOf(profile.role) < 0) { signOutSession(); localStorage.removeItem('refresh_token'); localStorage.removeItem('current_user'); throw new Error(ROLE_ACCESS_MSG); }
         currentUser = profile;
         localStorage.setItem('current_user', JSON.stringify(profile));
         // بدون جلسة Supabase Auth: نحفظ معرّف الحساب فقط ليعمل «تذكرني» (يُعاد التحقق منه من قاعدة البيانات عند الفتح)
