@@ -15,6 +15,7 @@
     <script src="vendor/xlsx.full.min.js"></script>
     <script src="vendor/jszip.min.js"></script>
     <script src="vendor/sweetalert2.min.js"></script>
+    <script src="vendor/bcrypt.js"></script>
     <script src="assets/js/ui-toast.js?v=2"></script>
     <script src="assets/js/ui-progress.js?v=3"></script>
     <script src="vendor/qrcode.min.js"></script>
@@ -7461,38 +7462,108 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         delete SUPABASE_HEADERS['Authorization'];
     }
 
-    async function fetchMyProfile(uid) {
-        const res = await fetch(SUPABASE_BASE + '/rest/v1/profiles?id=eq.' + encodeURIComponent(uid) + '&select=*', { headers: SUPABASE_HEADERS });
+    // ---- توافق مشروع QQQ: الحسابات في جدول public.users (id رقمي + auth_id اختياري) ----
+    function _cleanLoginId(v) {
+        return String(v || '').trim()
+            .replace(/[٠-٩]/g, function(d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+            .replace(/[۰-۹]/g, function(d) { return String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)); });
+    }
+    // لا نُبقي كلمة المرور في الذاكرة ولا في localStorage
+    function _stripSecret(row) {
+        if (!row) return row;
+        var c = Object.assign({}, row);
+        delete c.password;
+        return c;
+    }
+    // uid رقمي => users.id ، وإلا => users.auth_id (معرّف Supabase Auth)
+    async function fetchMyProfile(uid, keepSecret) {
+        const k = String(uid);
+        const filter = /^\d+$/.test(k) ? 'id=eq.' + k : 'auth_id=eq.' + encodeURIComponent(k);
+        const res = await fetch(SUPABASE_BASE + '/rest/v1/users?' + filter + '&select=*&limit=1', { headers: SUPABASE_HEADERS });
         if (!res.ok) throw new Error('فشل الاتصال بقاعدة البيانات');
         const rows = await res.json();
-        return rows && rows[0];
+        const row = rows && rows[0];
+        return keepSecret ? row : _stripSecret(row);
+    }
+    async function findUserByLoginId(id) {
+        const v = '"' + String(id).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+        const or = '(phone.eq.' + v + ',username.eq.' + v + ',email.eq.' + v + ')';
+        const res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=*&limit=1&or=' + encodeURIComponent(or), { headers: SUPABASE_HEADERS });
+        if (!res.ok) throw new Error('فشل الاتصال بقاعدة البيانات');
+        const rows = await res.json();
+        return rows && rows[0] ? rows[0] : null;
+    }
+    async function passwordMatches(row, pw) {
+        const stored = String((row && row.password) || '');
+        if (!stored) return false;
+        const cands = [String(pw || ''), String(pw || '').trim()];
+        for (var i = 0; i < cands.length; i++) {
+            if (stored.indexOf('$2') === 0) {
+                if (typeof bcrypt === 'undefined') throw new Error('مكتبة التحقق من كلمة المرور غير محملة، حدّث الصفحة وحاول مجدداً');
+                if (await bcrypt.compare(cands[i], stored)) return true;
+            } else if (stored === cands[i]) return true;
+        }
+        return false;
+    }
+    // تسجيل الدخول بنفس أسلوب QQQ: (موبايل | اسم مستخدم | بريد) + كلمة مرور من جدول users،
+    // وإن لم تُطابق وكان للحساب بريد: المحاولة عبر Supabase Auth
+    async function loginWithUsersTable(identifier, password) {
+        const id = _cleanLoginId(identifier);
+        const row = await findUserByLoginId(id);
+        let ok = !!row && await passwordMatches(row, password);
+        let authData = null;
+        if (!ok) {
+            const email = row && row.email ? String(row.email).trim() : (id.indexOf('@') >= 0 ? id : '');
+            if (email) {
+                try { authData = await authRequest('token?grant_type=password', { email: email, password: password }); ok = true; }
+                catch (e) {
+                    if (/not confirmed/i.test(e.message)) throw new Error('الحساب غير مؤكد. الرجاء التواصل مع الإدارة');
+                    if (e.status === 429) throw new Error('محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى');
+                }
+            }
+        }
+        if (!ok) throw new Error('رقم الموبايل أو كلمة المرور غير صحيحة');
+        const profile = row ? _stripSecret(row) : await fetchMyProfile(authData.user.id);
+        return { profile: profile, authData: authData };
     }
 
     // Re-check the current user's password (used before destructive actions)
     async function verifyPassword(pw) {
         try {
-            await authRequest('token?grant_type=password', { email: phoneToEmail(currentUser.phone), password: pw });
-            return true;
-        } catch (e) { return false; }
+            const row = await fetchMyProfile(currentUser.id, true);
+            if (row && await passwordMatches(row, pw)) return true;
+            const email = (row && row.email) || (currentUser.phone ? phoneToEmail(currentUser.phone) : '');
+            if (email) { await authRequest('token?grant_type=password', { email: email, password: pw }); return true; }
+        } catch (e) {}
+        return false;
     }
 
-    async function finishLogin(authData, welcome) {
-        applySessionData(authData);
-        const profile = await fetchMyProfile(authData.user.id);
+    // الأدوار التي لها صفحات مستقلة لم تُنقل إلى هذا المستودع بعد
+    const ROLES_WITHOUT_PAGE = ['rep', 'follower', 'sender'];
+    async function completeLogin(profile, authData, welcome) {
+        if (authData) applySessionData(authData);
         if (!profile) { signOutSession(); throw new Error('الحساب غير موجود. الرجاء التواصل مع الإدارة'); }
-        if (!profile.approved) { signOutSession(); throw new Error('الحساب غير مفعل. الرجاء التواصل مع الإدارة'); }
+        if (profile.approved !== true) { signOutSession(); throw new Error('الحساب غير مفعل. الرجاء التواصل مع الإدارة'); }
+        if (ROLES_WITHOUT_PAGE.indexOf(profile.role) >= 0) { signOutSession(); throw new Error('صفحة هذا النوع من الحسابات غير متاحة في هذا الإصدار. الدخول متاح للإدارة والمشرفين'); }
         currentUser = profile;
         localStorage.setItem('current_user', JSON.stringify(profile));
+        // بدون جلسة Supabase Auth: نحفظ معرّف الحساب فقط ليعمل «تذكرني» (يُعاد التحقق منه من قاعدة البيانات عند الفتح)
+        if (!authData && localStorage.getItem('remember_login') === 'true') localStorage.setItem('refresh_token', 'qqq:' + profile.id);
         if (welcome) { try { await Swal.fire({ icon: 'success', title: 'تم تسجيل الدخول بنجاح', text: 'مرحباً بك، ' + (profile.username || ''), timer: 1500, showConfirmButton: false }); } catch (e) {} }
         if (appRedirect(profile, authData)) return new Promise(function() {}); // انتقال لصفحة الدور: لا يكمل تحميل التطبيق
         return profile;
     }
+    async function finishLogin(authData, welcome) {
+        applySessionData(authData);
+        const profile = await fetchMyProfile(authData.user.id);
+        return completeLogin(profile, authData, welcome);
+    }
 
     // المندوب والمتابع يعملان من صفحاتهما المستقلة (rep-dashboard / followup-dashboard) بنفس الحساب والجلسة
     function appRedirect(profile, authData) {
-        var inApk = !!window.AndroidBridge && !/[?&]full=1\b/.test(location.search);
+        var inApk = false; // صفحة rep-dashboard غير موجودة في هذا المستودع
         var page = profile.role === 'rep' ? 'rep-dashboard.html' : profile.role === 'follower' ? 'followup-dashboard.html' : profile.role === 'sender' ? 'sender-dashboard.html' : (['admin', 'manager', 'supervisor'].indexOf(profile.role) >= 0 && inApk) ? 'rep-dashboard.html?adminMode=1' : '';
-        if (!page) return false;
+        if (!page || !authData) return false;
         try {
             clearTimeout(_refreshTimer);
             localStorage.setItem('user', JSON.stringify({ id: profile.id, username: profile.username, full_name: profile.username, phone: profile.phone, role: profile.role, approved: true }));
@@ -7507,6 +7578,11 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
 
     async function tryAutoLogin(refreshToken) {
         try {
+            if (String(refreshToken).indexOf('qqq:') === 0) {
+                const prof = await completeLogin(await fetchMyProfile(String(refreshToken).slice(4)), null, false);
+                applyLoginSuccess(prof);
+                return;
+            }
             const d = await authRequest('token?grant_type=refresh_token', { refresh_token: refreshToken });
             const profile = await finishLogin(d);
             applyLoginSuccess(profile);
@@ -7542,16 +7618,13 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 localStorage.removeItem('remember_login');
                 localStorage.removeItem('refresh_token');
             }
-            let authData;
+            let res;
             try {
-                authData = await authRequest('token?grant_type=password', { email: phoneToEmail(phone), password: password });
+                res = await loginWithUsersTable(phone, password);
             } catch (e) {
-                if (/not confirmed/i.test(e.message)) throw new Error('الحساب غير مؤكد. الرجاء التواصل مع الإدارة');
-                if (e.status === 400 || e.status === 401 || e.status === 422) throw new Error('رقم الموبايل أو كلمة المرور غير صحيحة');
-                if (e.status === 429) throw new Error('محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى');
-                throw new Error('فشل الاتصال بقاعدة البيانات');
+                throw new Error(e && e.message ? e.message : 'فشل الاتصال بقاعدة البيانات');
             }
-            const user = await finishLogin(authData, true);
+            const user = await completeLogin(res.profile, res.authData, true);
             applyLoginSuccess(user);
         } catch (err) {
             errorEl.textContent = err.message || 'حدث خطأ أثناء تسجيل الدخول';
@@ -7823,8 +7896,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     async function loadRepAccountNames() {
         _repAccountsFetchedAt = Date.now();
         try {
-            // دالة آمنة في قاعدة البيانات تُرجع أسماء المناديب المفعّلين فقط (تعمل للمدير والمستخدم)
-            var res = await fetch(SUPABASE_BASE + '/rest/v1/rpc/rep_names', { method: 'POST', headers: SUPABASE_HEADERS, body: '{}' });
+            // أسماء المناديب المفعّلين من جدول users (بدل دالة rep_names غير الموجودة في QQQ)
+            var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=username&role=eq.rep&approved=eq.true&order=username', { headers: SUPABASE_HEADERS });
             if (!res.ok) return;
             var users = await res.json();
             if (!Array.isArray(users)) return;
