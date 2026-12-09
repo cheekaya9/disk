@@ -95,3 +95,6 @@ create policy cc_staff_all on public.cell_colors for all to authenticated
   using (public.is_staff()) with check (public.is_staff());
 
 commit;
+
+-- Step 3b (applied separately): self phone update RPC + clear legacy password hashes
+-- create function public.update_my_phone(p_phone text) ... ; update public.users set password='' ;

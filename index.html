@@ -7490,18 +7490,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const rows = await res.json();
         return rows && rows[0] ? rows[0] : null;
     }
-    async function passwordMatches(row, pw) {
-        const stored = String((row && row.password) || '');
-        if (!stored) return false;
-        const cands = [String(pw || ''), String(pw || '').trim()];
-        for (var i = 0; i < cands.length; i++) {
-            if (stored.indexOf('$2') === 0) {
-                if (typeof bcrypt === 'undefined') throw new Error('مكتبة التحقق من كلمة المرور غير محملة، حدّث الصفحة وحاول مجدداً');
-                if (await bcrypt.compare(cands[i], stored)) return true;
-            } else if (stored === cands[i]) return true;
-        }
-        return false;
-    }
     // الدخول: Supabase Auth أولاً (جلسة حقيقية تحميها سياسات الأمان)، ثم كلمة المرور المخزنة في users كاحتياط انتقالي
     async function resolveLoginEmail(id) {
         try {
@@ -7525,10 +7513,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 // غير ذلك: نجرّب المسار القديم أدناه
             }
         }
-        let row = null;
-        try { row = await findUserByLoginId(id); } catch (e) {}
-        if (!(row && await passwordMatches(row, password))) throw new Error('رقم الموبايل أو كلمة المرور غير صحيحة');
-        return { profile: _stripSecret(row), authData: null };
+        throw new Error('رقم الموبايل أو كلمة المرور غير صحيحة');
     }
 
     // Re-check the current user's password (used before destructive actions)
@@ -7536,8 +7521,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         try {
             const email = currentUser.email || await resolveLoginEmail(currentUser.phone || currentUser.username || '');
             if (email) { try { await authRequest('token?grant_type=password', { email: email, password: pw }); return true; } catch (e) {} }
-            const row = await fetchMyProfile(currentUser.id, true);
-            if (row && await passwordMatches(row, pw)) return true;
         } catch (e) {}
         return false;
     }
