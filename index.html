@@ -2220,9 +2220,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                             <th>رقم الموبايل</th>
                             <th>النوع</th>
                             <th>الحالة</th>
-                            <th class="acc-presence-col" style="display:none">الاتصال</th>
                             <th class="acc-presence-col" style="display:none">GPS</th>
-                            <th>صلاحيات داتا انتري</th>
                             <th>الإجراءات</th>
                         </tr></thead>
                         <tbody id="accountsTableBody">
@@ -4225,14 +4223,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         try {
             var res, out;
             await AppProgress.task('جاري إضافة المندوب...', 'جاري إنشاء الحساب...', async function() {
-                res = await fetch(SUPABASE_BASE + '/functions/v1/admin-users', {
-                    method: 'POST', headers: SUPABASE_HEADERS,
-                    body: JSON.stringify({
-                        action: 'create', username: name, phone: phone, password: pw,
-                        approved: true, role: 'rep', can_add: false, can_edit: false, can_delete: false
-                    })
-                });
-                out = await res.json().catch(function() { return {}; });
+                try {
+                    await usersAdmin({ action: 'create', username: name, phone: phone, password: pw, approved: true, role: 'rep' });
+                    res = { ok: true }; out = {};
+                } catch (e) { res = { ok: false }; out = { error: e.message }; }
             });
             if (!res.ok) throw new Error(out.error || 'فشل إضافة حساب المندوب');
             closeAddRepModal();
@@ -7642,24 +7636,68 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     // أنواع الحسابات: admin = المدير العام (يُنشأ من Authentication فقط) | manager = مدير | supervisor = مشرف | user | rep | follower | sender = الراسل
     var ROLE_NAMES = { admin: 'مدير عام', manager: 'مدير', supervisor: 'مشرف', user: 'مستخدم', rep: 'مندوب', follower: 'متابع', sender: 'الراسل' };
     function roleName(r) { return ROLE_NAMES[r] || r || ''; }
-    // نبضة الحضور: تسجّل آخر ظهور للحساب الحالي كل دقيقة أثناء فتح الصفحة
-    (function() {
-        var ok = false;
-        function ping() {
-            if (document.visibilityState === 'hidden' || !SUPABASE_HEADERS.Authorization) return schedule();
-            fetch(SUPABASE_BASE + '/rest/v1/rpc/touch_last_seen', { method: 'POST', headers: SUPABASE_HEADERS, body: '{}' })
-                .then(function(r) { ok = ok || r.ok; }).catch(function() {}).then(schedule);
-        }
-        var t = null;
-        function schedule() { clearTimeout(t); t = setTimeout(ping, ok ? 60000 : 8000); }
-        document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') { clearTimeout(t); ping(); } });
-        schedule();
-    })();
+    // (نبضة الحضور اعتمدت على دالة touch_last_seen وجدول user_presence غير الموجودين في QQQ — أُزيلت)
     // تحديث تلقائي لصفحة الحسابات كل 30 ثانية للمدير أثناء فتحها
     setInterval(function() {
         var tb = document.getElementById('tabAccounts');
         if (tb && tb.classList.contains('active') && document.visibilityState === 'visible' && isFullAdmin()) fetchAccounts();
     }, 30000);
+
+    // ======================== إدارة الحسابات على جدول users (بديل دالة admin-users) ========================
+    async function _usersReq(path, method, payload) {
+        const r = await fetch(SUPABASE_BASE + '/rest/v1/' + path, {
+            method: method || 'GET',
+            headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'return=representation' }),
+            body: payload === undefined ? undefined : JSON.stringify(payload)
+        });
+        const t = await r.text();
+        let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
+        if (!r.ok) throw new Error((j && (j.message || j.error)) || 'فشل الاتصال بقاعدة البيانات');
+        return j;
+    }
+    async function _usersTarget(id) {
+        const rows = await _usersReq('users?id=eq.' + encodeURIComponent(id) + '&select=id,username,phone,role,approved', 'GET');
+        const t = rows && rows[0];
+        if (!t) throw new Error('الحساب غير موجود');
+        if (!canManageAccount(t)) throw new Error('ليست لديك صلاحية على هذا الحساب');
+        return t;
+    }
+    async function _usersDupCheck(username, phone, exceptId) {
+        const q = function(v) { return '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; };
+        const rows = await _usersReq('users?select=id,username,phone&or=' + encodeURIComponent('(phone.eq.' + q(phone) + ',username.eq.' + q(username) + ')'), 'GET');
+        (rows || []).forEach(function(u) {
+            if (exceptId && String(u.id) === String(exceptId)) return;
+            if (u.phone === phone) throw new Error('رقم الموبايل مسجل لحساب آخر');
+            if (String(u.username || '').trim().toLowerCase() === String(username).trim().toLowerCase()) throw new Error('اسم المستخدم مستخدم لحساب آخر');
+        });
+    }
+    // action: create | update | delete | approve  — الصلاحيات تُفحص هنا (المشرف: المناديب فقط)
+    async function usersAdmin(body) {
+        if (!isFullAdmin() && !(currentUser && currentUser.role === 'supervisor')) throw new Error('ليست لديك صلاحية');
+        const act = body.action;
+        if (act === 'create') {
+            if (accManageableRoles().indexOf(body.role) < 0) throw new Error('ليست لديك صلاحية لإنشاء هذا النوع من الحسابات');
+            if (!body.password || String(body.password).length < 8) throw new Error('كلمة المرور يجب ألا تقل عن 8 أحرف');
+            await _usersDupCheck(body.username, body.phone, null);
+            const hash = await bcrypt.hash(String(body.password), 10);
+            return _usersReq('users', 'POST', [{ username: body.username, phone: body.phone, password: hash, role: body.role, approved: body.approved !== false, tracking_enabled: true }]);
+        }
+        const t = await _usersTarget(body.id);
+        if (act === 'update') {
+            if (accManageableRoles().indexOf(body.role) < 0) throw new Error('ليست لديك صلاحية لهذا النوع من الحسابات');
+            await _usersDupCheck(body.username, body.phone, t.id);
+            const patch = { username: body.username, phone: body.phone, role: body.role, approved: !!body.approved };
+            if (body.password) {
+                if (String(body.password).length < 8) throw new Error('كلمة المرور يجب ألا تقل عن 8 أحرف');
+                patch.password = await bcrypt.hash(String(body.password), 10);
+            }
+            return _usersReq('users?id=eq.' + encodeURIComponent(t.id), 'PATCH', patch);
+        }
+        if (act === 'approve') return _usersReq('users?id=eq.' + encodeURIComponent(t.id), 'PATCH', { approved: !!body.approved });
+        if (act === 'delete') return _usersReq('users?id=eq.' + encodeURIComponent(t.id), 'DELETE');
+        throw new Error('إجراء غير معروف');
+    }
+
     function isStaff(u) { u = u || currentUser; return !!u && ['admin', 'manager', 'supervisor'].indexOf(u.role) >= 0; }
     function isFullAdmin(u) { u = u || currentUser; return !!u && (u.role === 'admin' || u.role === 'manager'); }
     function accManageableRoles() {
@@ -7930,7 +7968,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     // GPS المناديب (للمدير فقط): زر تشغيل/إيقاف لكل مندوب
     function gpsCell(u) {
         if (u.role !== 'rep') return '<span class="text-muted">—</span>';
-        var on = u.gps_enabled !== false;
+        var on = u.tracking_enabled !== false;
         return '<button type="button" class="acc-gps-sw ' + (on ? 'on' : 'off') + '" role="switch" aria-checked="' + on + '" onclick="setRepGps(\'' + u.id + '\', ' + (!on) + ')" title="' + (on ? 'إيقاف GPS لهذا المندوب' : 'تشغيل GPS لهذا المندوب') + '"><span class="acc-gps-knob"></span><span class="acc-gps-txt">' + (on ? 'ON' : 'OFF') + '</span></button>' + gpsWarn(u, on);
     }
     // شارة حمراء: صلاحيته ON لكن GPS مغلق/الإذن مسحوب على جهازه (آخر إشارة خلال 10 دقائق)
@@ -7942,28 +7980,19 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
     async function setRepGps(id, enabled) {
         try {
-            var r = await fetch(SUPABASE_BASE + '/rest/v1/rpc/set_rep_gps', { method: 'POST', headers: SUPABASE_HEADERS, body: JSON.stringify({ p_rep_ids: [id], p_enabled: enabled }) });
-            if (!r.ok) throw new Error(await r.text());
+            var tgt = await _usersTarget(id);
+            if (tgt.role !== 'rep') throw new Error('GPS للمناديب فقط');
+            await _usersReq('users?id=eq.' + encodeURIComponent(id), 'PATCH', { tracking_enabled: !!enabled });
             fetchAccounts();
         } catch (e) { Swal.fire({ icon: 'error', title: 'تعذّر تغيير إعداد GPS', text: String(e && e.message || e).slice(0, 160) }); }
     }
     async function fetchAccounts() {        var tbody = document.getElementById('accountsTableBody');
         tbody.innerHTML = '<tr><td colspan="7" class="accounts-empty">جاري التحميل...</td></tr>';
         try {
-            var res = await fetch(SUPABASE_BASE + '/rest/v1/profiles?select=*&order=created_at', { headers: SUPABASE_HEADERS });
+            var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=id,username,phone,email,role,approved,tracking_enabled,created_at&order=created_at', { headers: SUPABASE_HEADERS });
             if (!res.ok) throw new Error('فشل تحميل الحسابات');
             var users = await res.json();
-            if (isFullAdmin()) {
-                try {
-                    var pres = await fetch(SUPABASE_BASE + '/rest/v1/user_presence?select=user_id,last_seen,gps_state', { headers: SUPABASE_HEADERS });
-                    if (pres.ok) {
-                        var plist = await pres.json(), pmap = {};
-                        var gmap = {};
-                        (plist || []).forEach(function(x) { pmap[x.user_id] = x.last_seen; gmap[x.user_id] = x.gps_state || null; });
-                        (users || []).forEach(function(u) { u.last_seen = pmap[u.id] || null; u.gps_state = gmap[u.id] || null; });
-                    }
-                } catch (e) {}
-            }
+            if (currentUser && currentUser.role === 'supervisor') users = (users || []).filter(function(u) { return u.role === 'rep'; }); // المشرف يرى المناديب فقط
             repAccountNames = Array.from(new Set((users || [])
                 .filter(function(u) { return u && u.role === 'rep' && u.username && u.approved !== false; })
                 .map(function(u) { return normalize(u.username); })
@@ -7986,12 +8015,12 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             var roleNames = ROLE_NAMES;
             var html = '';
             var idx = 0;
-            var showPresence = isFullAdmin();
+            var showPresence = isFullAdmin(); // عمود GPS للمدير فقط (الاتصال/الحضور محذوف)
             var onlineNow = 0;
             Array.prototype.forEach.call(document.querySelectorAll('.acc-presence-col'), function(th) { th.style.display = showPresence ? '' : 'none'; });
             sortedRoles.forEach(function(role) {
                 var list = groups[role];
-                html += '<tr class="acc-group-row"><td colspan="' + (showPresence ? 9 : 7) + '">' + (roleNames[role] || role) + ' (' + list.length + ')</td></tr>';
+                html += '<tr class="acc-group-row"><td colspan="' + (showPresence ? 7 : 6) + '">' + (roleNames[role] || role) + ' (' + list.length + ')</td></tr>';
                 list.forEach(function(u) {
                     idx++;
                     var approved = u.approved;
@@ -8008,9 +8037,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                         '<td>' + escapeHtml(u.phone || '') + '</td>' +
                         '<td>' + (roleNames[u.role] || escapeHtml(u.role || '')) + '</td>' +
                         '<td>' + badge + '</td>' +
-                        (showPresence ? (function() { var pi = presenceInfo(u); if (pi.online) onlineNow++; return '<td><span class="acc-presence' + (pi.online ? ' online' : '') + '">' + pi.text + '</span></td>'; })() : '') +
                         (showPresence ? '<td>' + gpsCell(u) + '</td>' : '') +
-                        '<td>' + permBadges(u) + '</td>' +
                         '<td style="white-space:nowrap">' +
                         (!manageable ? '<span class="badge bg-secondary" style="font-size:0.65rem">' + (isAdmin ? 'غير قابل للتعديل' : (currentUser && u.id === currentUser.id) ? 'حسابك' : 'للعرض فقط') + '</span>' : approveBtn + ' ' +
                         '<button class="btn btn-sm btn-outline-primary rounded-pill" data-action="edit" data-id="' + uid + '" title="تعديل"><i class="fas fa-edit"></i></button>' +
@@ -8020,7 +8047,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             });
             tbody.innerHTML = html;
             var ob = document.getElementById('onlineCountBadge');
-            if (ob) { ob.style.display = showPresence ? 'inline-flex' : 'none'; ob.textContent = 'المتصلون الآن: ' + onlineNow; }
+            if (ob) ob.style.display = 'none';
         } catch (err) {
             tbody.innerHTML = '<tr><td colspan="7" class="accounts-empty" style="color:#ef4444">خطأ: ' + escapeHtml(err.message) + '</td></tr>';
         }
@@ -8040,7 +8067,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         var wantRole = data ? (data.role || 'user') : (allowed.indexOf('user') >= 0 ? 'user' : allowed[0]);
         roleSel.value = allowed.indexOf(wantRole) >= 0 ? wantRole : allowed[0];
         // المشرف لا يمنح صلاحيات داتا انتري (يرفضها الخادم أيضًا)
-        var pb = document.getElementById('accPermsBox'); if (pb) pb.style.display = (currentUser && currentUser.role === 'supervisor') ? 'none' : '';
+        var pb = document.getElementById('accPermsBox'); if (pb) pb.style.display = 'none'; // صلاحيات داتا انتري غير مضمّنة
         document.getElementById('accCanAdd').checked = data ? !!data.can_add : false;
         document.getElementById('accCanEdit').checked = data ? !!data.can_edit : false;
         document.getElementById('accCanDelete').checked = data ? !!data.can_delete : false;
@@ -8050,7 +8077,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
 
     function editAccount(id) {
         var user = null;
-        fetch(SUPABASE_BASE + '/rest/v1/profiles?id=eq.' + id + '&select=*', { headers: SUPABASE_HEADERS })
+        fetch(SUPABASE_BASE + '/rest/v1/users?id=eq.' + encodeURIComponent(id) + '&select=id,username,phone,role,approved', { headers: SUPABASE_HEADERS })
             .then(function(r) { return r.json(); })
             .then(function(users) {
                 if (users && users.length) showAccountModal(users[0]);
@@ -8082,17 +8109,11 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
         var wasEdit = !!_editAccountId;
         try {
-            var body = { action: wasEdit ? 'update' : 'create', id: _editAccountId, username: username, phone: phone, approved: approved, role: role,
-                can_add: document.getElementById('accCanAdd').checked, can_edit: document.getElementById('accCanEdit').checked, can_delete: document.getElementById('accCanDelete').checked };
+            var body = { action: wasEdit ? 'update' : 'create', id: _editAccountId, username: username, phone: phone, approved: approved, role: role };
             if (password) body.password = password;
-            var res, out;
             await AppProgress.task(wasEdit ? 'جاري تحديث الحساب...' : 'جاري إضافة الحساب...', 'جاري الحفظ...', async function() {
-                res = await fetch(SUPABASE_BASE + '/functions/v1/admin-users', {
-                    method: 'POST', headers: SUPABASE_HEADERS, body: JSON.stringify(body)
-                });
-                out = await res.json().catch(function() { return {}; });
+                await usersAdmin(body);
             });
-            if (!res.ok) throw new Error(out.error || (wasEdit ? 'فشل تحديث الحساب' : 'فشل إضافة الحساب'));
             closeAccountModal();
             fetchAccounts();
             Swal.fire({ icon: 'success', title: 'تم', text: wasEdit ? 'تم تحديث الحساب' : 'تم إضافة الحساب', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
@@ -8115,10 +8136,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         }).then(function(res) {
             if (res.isConfirmed) {
                 AppProgress.task('جاري حذف الحساب...', 'جاري الحذف...', function() {
-                    return fetch(SUPABASE_BASE + '/functions/v1/admin-users', { method: 'POST', headers: SUPABASE_HEADERS, body: JSON.stringify({ action: 'delete', id: id }) })
-                    .then(async function(r) {
-                        if (!r.ok) { var o = await r.json().catch(function() { return {}; }); throw new Error(o.error || 'فشل حذف الحساب'); }
-                    });
+                    return usersAdmin({ action: 'delete', id: id });
                 })
                     .then(function() {
                         fetchAccounts();
@@ -8133,11 +8151,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
 
     function toggleApprove(id, approve) {
         AppProgress.task(approve ? 'جاري تفعيل الحساب...' : 'جاري إلغاء تفعيل الحساب...', 'جاري الحفظ...', function() {
-            return fetch(SUPABASE_BASE + '/functions/v1/admin-users', {
-                method: 'POST', headers: SUPABASE_HEADERS, body: JSON.stringify({ action: 'approve', id: id, approved: approve })
-            }).then(async function(r) {
-                if (!r.ok) { var o = await r.json().catch(function() { return {}; }); throw new Error(o.error || 'فشل'); }
-            });
+            return usersAdmin({ action: 'approve', id: id, approved: approve });
         }).then(function() {
             fetchAccounts();
             Swal.fire({ icon: 'success', title: 'تم', text: approve ? 'تم تفعيل الحساب' : 'تم إلغاء تفعيل الحساب', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
@@ -8184,7 +8198,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري البحث...';
 
         try {
-            var res = await fetch(SUPABASE_BASE + '/rest/v1/profiles?select=*&phone=eq.' + encodeURIComponent(phoneVal), {
+            var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=id,username,phone,role,approved&phone=eq.' + encodeURIComponent(phoneVal), {
                 headers: SUPABASE_HEADERS
             });
             if (!res.ok) throw new Error('فشل الاتصال بقاعدة البيانات');
