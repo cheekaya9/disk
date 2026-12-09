@@ -58,8 +58,8 @@ body.embed header{display:none}
   <div id="vres"></div>
 </div>
 <div class="bar">
-  <select id="days"><option value="1">اليوم</option><option value="7" selected>آخر 7 أيام</option><option value="30">آخر 30 يوم</option></select>
-  <select id="type"><option value="">كل الأنواع</option><option value="incoming">واردة</option><option value="outgoing">صادرة</option><option value="missed">فائتة</option></select>
+  <select id="days"><option value="1">اليوم</option><option value="7" selected>آخر 7 أيام</option><option value="30">آخر 30 يوم (المدة المحفوظة)</option></select>
+  <select id="type"><option value="">كل الأنواع</option><option value="verified">اتصال فعلي</option><option value="suspicious">ارتداد سريع (مشبوه)</option><option value="whatsapp">واتساب</option><option value="pending">جاري/معلّق</option></select>
   <input id="q" placeholder="بحث باسم العميل أو الرقم">
 </div>
 <div id="list"></div>
@@ -72,18 +72,19 @@ function ic(){if(b)b.innerHTML=isD()?'<i class="fas fa-sun"></i>':'<i class="fas
 try{var sv=localStorage.getItem('shipment-theme');if(sv)document.documentElement.setAttribute('data-t',sv==='dark'?'dark':'light')}catch(e){}
 ic();if(b)b.onclick=function(){var d=!isD();document.documentElement.setAttribute('data-t',d?'dark':'light');try{localStorage.setItem('shipment-theme',d?'dark':'light')}catch(e){}ic()}})();
 if(APP_EMBED){document.body.classList.add('embed');try{setZoneTheme(window.parent.zoneBridge.theme())}catch(e){}}
-var T={incoming:['↙','in','واردة'],outgoing:['↗','out','صادرة'],missed:['✖','miss','فائتة'],rejected:['⊘','miss','مرفوضة'],other:['•','','أخرى']};
+var T={verified:['↗','out','اتصال فعلي'],suspicious:['⚠','miss','ارتداد سريع (مشبوه)'],whatsapp:['💬','in','واتساب'],pending:['•','','جاري/معلّق'],outgoing:['↗','out','اتصال'],other:['•','','أخرى']};
+// سجل QQQ (rep_call_logs): نوع السجل من القناة والحالة، والمدة = وقت ابتعاد المندوب عن التطبيق بعد الضغط على «اتصال»
+function kindOf(x){return x.channel==='whatsapp'?'whatsapp':(x.status_flag==='suspicious'?'suspicious':(x.status_flag==='verified'?'verified':'pending'))}
 var user={};try{user=JSON.parse(localStorage.getItem('user')||'null')||{}}catch(e){}
-var N=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.AppNative;
 var rows=[];
 function fmt(ms){var d=new Date(ms);return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}
-function dur(s){s=+s||0;if(!s)return 'لم يتم الرد';var m=Math.floor(s/60);return (m?m+' د ':'')+(s%60)+' ث'}
+function dur(s){s=+s||0;if(!s)return 'بدون مدة';var m=Math.floor(s/60);return (m?m+' د ':'')+(s%60)+' ث'}
 function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function render(){
   var t=document.getElementById('type').value,q=document.getElementById('q').value.trim();
   var r=rows.filter(function(x){return (!t||x.type===t)&&(!q||(x.customer||'').indexOf(q)>-1||(x.number||'').indexOf(q)>-1||(x.rep||'').indexOf(q)>-1)});
   var el=document.getElementById('list');
-  if(!r.length){el.innerHTML='<div class="empty">لا توجد مكالمات مع عملاء النظام في هذه الفترة.<br>التطبيق بيعرض فقط الأرقام اللي بياناتها موجودة في السيستم.</div>';return}
+  if(!r.length){el.innerHTML='<div class="empty">لا توجد محاولات اتصال مسجّلة في هذه الفترة.<br>تُسجَّل المحاولة عندما يضغط المندوب «اتصال» أو «واتساب» من تطبيقه.</div>';return}
   el.innerHTML=r.map(function(x){var m=T[x.type]||T.other;
     return '<div class="item"><div class="ic '+m[1]+'">'+m[0]+'</div><div style="flex:1"><div class="nm">'+esc(x.customer||x.number)+(x.rep?' <span class="sub">— '+esc(x.rep)+'</span>':'')+'</div><div class="sub">'+esc(x.number)+(x.code?' • '+esc(x.code):'')+'</div><div class="sub">'+m[2]+' • '+dur(x.duration)+' • '+fmt(x.date)+'</div></div></div>'}).join('');
 }
@@ -91,21 +92,12 @@ async function load(){
   var days=+document.getElementById('days').value;
   document.getElementById('list').innerHTML='<div class="empty">جاري التحميل…</div>';
   try{
-    if(N&&(user.role==='rep'||user.role==='مندوب فرعي')){
-      var s=await N.getStatus();
-      if(!s.callLog){var a=await N.askPermissions();s=a}
-      if(!s.callLog){document.getElementById('list').innerHTML='<div class="empty">صلاحية سجل المكالمات غير مفعّلة.<br>فعّلها من إعدادات التطبيق.</div>';return}
-      await N.pollNow();
-      var r=await N.getCallLog({days:days});
-      rows=(r.calls||[]);
-    }else{
-      var sb=getSharedSupabaseClient();
-      if(!(await appSessionUid())){location.replace('index.html');return}
-      var since=new Date(Date.now()-days*86400000).toISOString();
-      var res=await sb.from('call_logs').select('*').gte('call_time',since).order('call_time',{ascending:false}).limit(1000);
-      if(res.error)throw res.error;
-      rows=(res.data||[]).map(function(x){return{number:x.number,customer:x.customer_name,code:x.shipment_code,type:x.call_type,date:new Date(x.call_time).getTime(),duration:x.duration_sec,rep:x.rep_name}});
-    }
+    var sb=getSharedSupabaseClient();
+    if(!(await appSessionUid())){location.replace('index.html');return}
+    var since=new Date(Date.now()-days*86400000).toISOString();
+    var res=await sb.from('rep_call_logs').select('*').gte('created_at',since).order('created_at',{ascending:false}).limit(1000);
+    if(res.error)throw res.error;
+    rows=(res.data||[]).map(function(x){return{number:x.phone,customer:x.customer_name,code:x.shipment_code,type:kindOf(x),date:new Date(x.created_at).getTime(),duration:x.duration_sec,rep:x.rep_name}});
     render();
   }catch(e){document.getElementById('list').innerHTML='<div class="empty">تعذر التحميل: '+esc(e.message||e)+'</div>'}
 }
@@ -139,8 +131,9 @@ load();
       var logs=[];
       if(reps.length){
         var since=new Date(Date.now()-30*86400000).toISOString();
-        var cr=await sb.from('call_logs').select('*').in('rep_name',reps).gte('call_time',since).order('call_time',{ascending:true}).limit(3000);
-        if(cr.error)throw cr.error;logs=cr.data||[];
+        var cr=await sb.from('rep_call_logs').select('*').in('rep_name',reps).gte('created_at',since).order('created_at',{ascending:true}).limit(3000);
+        if(cr.error)throw cr.error;
+        logs=(cr.data||[]).map(function(l){return{rep_name:l.rep_name,number:l.phone,shipment_code:l.shipment_code,call_type:l.channel==='whatsapp'?'whatsapp':'outgoing',call_time:l.created_at,duration_sec:l.duration_sec,status_flag:l.status_flag}});
       }
       window.__vLast={inv:inv,logs:logs};vrender();
     }catch(e){el.innerHTML='<div class="vnote">تعذر البحث: '+esc(e.message||e)+'</div>'}
@@ -156,7 +149,7 @@ load();
       var best=0;outs.forEach(function(l){if((l.duration_sec||0)>best)best=l.duration_sec||0});
       var pill;
       if(!rep)pill=['p-no','🚫','الشحنة بدون مندوب'];
-      else if(!mine.length)pill=['p-no','📵','لا بيانات مكالمات من هاتف المندوب'];
+      else if(!mine.length)pill=['p-no','📵','لا سجل اتصال من تطبيق المندوب'];
       else if(outs.length&&best>=OK)pill=['p-ok','✅','تم الاتصال والرد'];
       else if(outs.length&&best>0)pill=['p-warn','⚠️','مكالمة مشبوهة ('+best+' ث)'];
       else if(outs.length)pill=['p-bad','📞','رنّ بدون رد'];
@@ -170,7 +163,7 @@ load();
         +'<div class="vr"><span>عدد المحاولات</span><b>'+outs.length+'</b></div>';
       var hist=calls.length?'<div class="vhist">'+calls.slice(-8).reverse().map(function(l){var m=T[l.call_type]||T.other;var d=l.duration_sec||0;
         return '<div><span>'+fmt(new Date(l.call_time).getTime())+'</span><span>'+m[2]+' • '+(d?d+' ث':'بدون رد')+'</span></div>'}).join('')+'</div>':'';
-      var note=!mine.length&&rep?'<div class="vnote">لم يصل أي سجل مكالمات من هاتف هذا المندوب خلال 30 يومًا، فلا يمكن الجزم بأنه لم يتصل (قد تكون صلاحية سجل المكالمات غير مفعّلة على هاتفه).</div>':'';
+      var note=!mine.length&&rep?'<div class="vnote">لم تُسجَّل أي محاولة اتصال من تطبيق هذا المندوب خلال 30 يومًا (السجل يُحفظ 30 يومًا فقط)، وقد يكون اتصل من خارج التطبيق.</div>':'';
       return '<div class="vc"><div class="vtop"><span class="vrep">👤 '+esc(rep||'بدون مندوب')+'</span><span class="vp '+pill[0]+'">'+pill[1]+' '+esc(pill[2])+'</span></div><div style="margin-top:8px">'+rows+'</div>'+hist+note+'</div>';
     }).join('');
   };

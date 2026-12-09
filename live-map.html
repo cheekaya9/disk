@@ -209,7 +209,7 @@
             try {
                 const uid = await appSessionUid();
                 if (!uid) { window.location.replace('index.html'); return; }
-                const p = await supabaseClient.from(CONFIG.TABLES.USERS).select('role,approved').eq('id', uid).maybeSingle();
+                const p = await supabaseClient.from(CONFIG.TABLES.USERS).select('role,approved').or('id.eq.' + uid + ',auth_id.eq.' + uid).maybeSingle();
                 if (!p.data || !p.data.approved || ['admin','manager','supervisor'].indexOf(p.data.role) < 0) window.location.replace('index.html');
             } catch (e) { window.location.replace('index.html'); }
         })();
@@ -232,6 +232,8 @@
                 maxZoom: 19
             }).addTo(map);
 
+            try { const rd = document.getElementById('routeDate'); if (rd) rd.min = new Date(Date.now() - 15 * 86400000).toISOString().slice(0, 10); } catch (e) {} // المسارات تُحفظ 15 يومًا
+
             initGeofence();
             loadRepsData();
             
@@ -246,6 +248,9 @@
         // اسم المندوب: من حسابه الحالي في قاعدة البيانات (يتحدّث مع أي تعديل للاسم)، ثم الاسم المحفوظ مع الموقع
         let repNames = {};
         function escH(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+        // في مشروع QQQ جدول rep_locations يعرّف المندوب باسمه (rep_name) ووقت التسجيل recorded_at؛ نحوّلها لمفتاح/وقت موحّد
+        function normLoc(row) { row.rep_id = row.rep_name; row.timestamp = row.recorded_at; return row; }
+        function jsq(x) { return escH(String(x == null ? '' : x).replace(/\\/g, '\\\\').replace(/'/g, "\\'")); }
         function repNm(rep) { return repNames[rep.rep_id] || rep.rep_name || 'مندوب غير معروف'; }
 
         async function loadRepsData() {
@@ -254,7 +259,8 @@
                 const { data, error } = await supabaseClient
                     .from('rep_locations')
                     .select('*')
-                    .order('timestamp', { ascending: false });
+                    .order('recorded_at', { ascending: false })
+                    .limit(1000);
 
                 if (error) throw error;
                 loadProblem = (data && data.length) ? "" : "empty";
@@ -262,6 +268,7 @@
                 // Group by rep_id to only take the latest location (since it's ordered descending by timestamp)
                 const latestReps = {};
                 (data || []).forEach(row => {
+                    normLoc(row);
                     if (!latestReps[row.rep_id]) {
                         latestReps[row.rep_id] = row;
                     }
@@ -269,15 +276,15 @@
                 
                 let repIds = null;
                 try {
-                    const pr = await supabaseClient.from(CONFIG.TABLES.USERS).select('id,username,role').eq('role', 'rep');
-                    if (!pr.error && Array.isArray(pr.data)) { const ids = new Set(); pr.data.forEach(u => { repNames[u.id] = u.username; ids.add(String(u.id)); }); repIds = ids; }
+                    const pr = await supabaseClient.from(CONFIG.TABLES.USERS).select('id,username,role').eq('role', 'rep').eq('approved', true);
+                    if (!pr.error && Array.isArray(pr.data)) { const ids = new Set(); pr.data.forEach(u => { repNames[u.username] = u.username; ids.add(String(u.username)); }); repIds = ids; }
                 } catch (nameErr) { console.warn('rep names:', nameErr); }
                 try {
                     // مندوب آخر موقع له أقدم من آخر 1000 تسجيل (مثلاً أوفلاين من فترة) مش هيظهر فوق، فنجيبه لوحده
                     const missing = (repIds ? [...repIds] : []).map(id => ({ id })).filter(u => !latestReps[u.id] && !noLocationIds.has(String(u.id))).slice(0, 40);
                     for (const u of missing) {
-                        const one = await supabaseClient.from('rep_locations').select('*').eq('rep_id', u.id).order('timestamp', { ascending: false }).limit(1);
-                        if (one.data && one.data.length) latestReps[u.id] = one.data[0]; else noLocationIds.add(String(u.id));
+                        const one = await supabaseClient.from('rep_locations').select('*').eq('rep_name', u.id).order('recorded_at', { ascending: false }).limit(1);
+                        if (one.data && one.data.length) latestReps[u.id] = normLoc(one.data[0]); else noLocationIds.add(String(u.id));
                     }
                 } catch (fillErr) { console.warn('fill missing reps:', fillErr); }
                 // المناديب الحاليون فقط (حساب محذوف أو غُيّر دوره لا يظهر على الخريطة)
@@ -413,7 +420,7 @@
                     <div class="bg-slate-50 p-2 rounded-lg border border-slate-100 mb-2">
                         <p class="text-xs text-slate-600 mb-1"><strong>آخر تحديث:</strong><br/>${dateStr}</p>
                         <p class="text-[10px] text-slate-500 font-mono">Lat: ${rep.lat.toFixed(5)}<br/>Lng: ${rep.lng.toFixed(5)}</p>
-                        <button type="button" class="mt-2 w-full bg-indigo-600 text-white rounded-lg py-1.5 text-xs font-bold" onclick="showRoute('${rep.rep_id}')"><i class="fas fa-route ml-1"></i> عرض خط السير</button>
+                        <button type="button" class="mt-2 w-full bg-indigo-600 text-white rounded-lg py-1.5 text-xs font-bold" onclick="showRoute('${jsq(rep.rep_id)}')"><i class="fas fa-route ml-1"></i> عرض خط السير</button>
                     </div>
                     ${rep.battery_level ? `
                     <div class="flex items-center gap-1 text-xs font-bold ${rep.battery_level > 20 ? 'text-emerald-600' : 'text-rose-600'}">
@@ -472,7 +479,7 @@
                                 <span class="text-[10px] text-slate-500 dark:text-slate-400">${info.text}</span>
                             </div>
                         </div>
-                        <button class="text-indigo-500 hover:text-indigo-700 transition-colors text-xs font-bold ml-2" title="خط السير" onclick="event.stopPropagation();showRoute('${rep.rep_id}')"><i class="fas fa-route"></i></button>
+                        <button class="text-indigo-500 hover:text-indigo-700 transition-colors text-xs font-bold ml-2" title="خط السير" onclick="event.stopPropagation();showRoute('${jsq(rep.rep_id)}')"><i class="fas fa-route"></i></button>
                         <button class="text-slate-400 hover:text-indigo-600 transition-colors">
                             <i class="fas fa-crosshairs"></i>
                         </button>
@@ -577,11 +584,11 @@
             try {
                 for (let from = 0; from < 10000; from += 1000) {
                     const res = await supabaseClient.from('rep_locations')
-                        .select('lat,lng,status,timestamp')
-                        .eq('rep_id', repKey)
-                        .gte('timestamp', start.toISOString())
-                        .lte('timestamp', end.toISOString())
-                        .order('timestamp', { ascending: true })
+                        .select('lat,lng,recorded_at')
+                        .eq('rep_name', repKey)
+                        .gte('recorded_at', start.toISOString())
+                        .lte('recorded_at', end.toISOString())
+                        .order('recorded_at', { ascending: true })
                         .range(from, from + 999);
                     if (res.error) throw res.error;
                     rows = rows.concat(res.data || []);
@@ -593,6 +600,7 @@
             }
             if (!routeRep || routeRep.rep_id !== repKey) return; // المستخدم غيّر المندوب أثناء التحميل
             if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+            rows.forEach(r => { r.timestamp = r.recorded_at; });
             rows = rows.filter(r => isFinite(r.lat) && isFinite(r.lng));
             if (!rows.length) { sum.textContent = 'مفيش تسجيلات موقع للمندوب في اليوم ده.'; return; }
 
