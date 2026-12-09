@@ -3,7 +3,7 @@
 var CONFIG = {
     SUPABASE_URL: 'https://ezplykexaagissypwltx.supabase.co',
     SUPABASE_KEY: 'sb_publishable__vHtWmCiLe3r93plldKS2A_hHwsY7_r',
-    TABLES: { SHIPMENTS: 'invoices', USERS: 'profiles' },
+    TABLES: { SHIPMENTS: 'invoices', USERS: 'users' },
     DATE_FILTER_STORAGE_KEY: 'global-selected-abydet',
     AUTH_STORAGE_KEY: 'liteelsayed-sb',
     HOME_PAGE: 'index.html',
