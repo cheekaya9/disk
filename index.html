@@ -7478,7 +7478,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     // uid رقمي => users.id ، وإلا => users.auth_id (معرّف Supabase Auth)
     async function fetchMyProfile(uid, keepSecret) {
         const k = String(uid);
-        const filter = /^\d+$/.test(k) ? 'id=eq.' + k : 'auth_id=eq.' + encodeURIComponent(k);
+        // users.id قد يكون رقماً (bigint) أو uuid حسب المشروع؛ والمعرّف القادم من Supabase Auth هو auth_id (أو نفس id)
+        const filter = /^\d+$/.test(k) ? 'id=eq.' + k
+            : (/^[0-9a-fA-F-]{36}$/.test(k) ? 'or=' + encodeURIComponent('(id.eq.' + k + ',auth_id.eq.' + k + ')')
+            : 'auth_id=eq.' + encodeURIComponent(k));
         const res = await fetch(SUPABASE_BASE + '/rest/v1/users?' + filter + '&select=*&limit=1', { headers: SUPABASE_HEADERS });
         if (!res.ok) throw new Error('فشل الاتصال بقاعدة البيانات');
         const rows = await res.json();

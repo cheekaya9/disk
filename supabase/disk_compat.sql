@@ -4,9 +4,10 @@
 -- التشغيل: Supabase Dashboard -> SQL Editor -> الصق الملف -> Run
 -- ================================================================
 
--- 1) عمودان يرسلهما تبويب التسكين مع كل شحنة (غير موجودين في جدول invoices الأصلي)
+-- 1) أعمدة يرسلها تبويب التسكين مع كل شحنة 
 ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS "التاريخ" TEXT;
 ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS "حدث" TEXT;
+ALTER TABLE public.invoices ADD COLUMN IF NOT EXISTS "الموظف" TEXT;
 
 -- 2) رفع الشحنات يعتمد upsert على "كود الشحنة" => يحتاج فهرساً فريداً
 --    (يُنشأ فقط إذا لم توجد أكواد مكررة، وإلا يظهر تنبيه ولا يتغير شيء)
