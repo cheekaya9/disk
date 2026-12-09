@@ -7409,7 +7409,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
 
     // ---- Supabase Auth helpers (phone number -> internal e-mail) ----
-    const AUTH_EMAIL_DOMAIN = 'litemini.app';
+    const AUTH_EMAIL_DOMAIN = 'qqq.app'; // البريد الداخلي لحسابات Auth: الموبايل@qqq.app
     function phoneToEmail(p) { return String(p).trim().replace(/\s+/g, '') + '@' + AUTH_EMAIL_DOMAIN; }
     let _session = null, _sessionAt = 0, _refreshTimer = null;
 
@@ -7502,35 +7502,42 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         }
         return false;
     }
-    // تسجيل الدخول بنفس أسلوب QQQ: (موبايل | اسم مستخدم | بريد) + كلمة مرور من جدول users،
-    // وإن لم تُطابق وكان للحساب بريد: المحاولة عبر Supabase Auth
+    // الدخول: Supabase Auth أولاً (جلسة حقيقية تحميها سياسات الأمان)، ثم كلمة المرور المخزنة في users كاحتياط انتقالي
+    async function resolveLoginEmail(id) {
+        try {
+            const r = await fetch(SUPABASE_BASE + '/rest/v1/rpc/login_email', { method: 'POST', headers: SUPABASE_HEADERS, body: JSON.stringify({ p_identifier: id }) });
+            if (r.ok) { const e = await r.json(); if (e) return String(e); }
+        } catch (e) {}
+        if (id.indexOf('@') >= 0) return id;
+        if (/^[0-9+]{6,20}$/.test(id)) return id + '@' + AUTH_EMAIL_DOMAIN;
+        return '';
+    }
     async function loginWithUsersTable(identifier, password) {
         const id = _cleanLoginId(identifier);
-        const row = await findUserByLoginId(id);
-        let ok = !!row && await passwordMatches(row, password);
-        let authData = null;
-        if (!ok) {
-            const email = row && row.email ? String(row.email).trim() : (id.indexOf('@') >= 0 ? id : '');
-            if (email) {
-                try { authData = await authRequest('token?grant_type=password', { email: email, password: password }); ok = true; }
-                catch (e) {
-                    if (/not confirmed/i.test(e.message)) throw new Error('الحساب غير مؤكد. الرجاء التواصل مع الإدارة');
-                    if (e.status === 429) throw new Error('محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى');
-                }
+        const email = await resolveLoginEmail(id);
+        if (email) {
+            try {
+                const authData = await authRequest('token?grant_type=password', { email: email, password: password });
+                return { profile: null, authData: authData };
+            } catch (e) {
+                if (/not confirmed/i.test(e.message)) throw new Error('الحساب غير مؤكد. الرجاء التواصل مع الإدارة');
+                if (e.status === 429) throw new Error('محاولات كثيرة. انتظر دقيقة ثم حاول مرة أخرى');
+                // غير ذلك: نجرّب المسار القديم أدناه
             }
         }
-        if (!ok) throw new Error('رقم الموبايل أو كلمة المرور غير صحيحة');
-        const profile = row ? _stripSecret(row) : await fetchMyProfile(authData.user.id);
-        return { profile: profile, authData: authData };
+        let row = null;
+        try { row = await findUserByLoginId(id); } catch (e) {}
+        if (!(row && await passwordMatches(row, password))) throw new Error('رقم الموبايل أو كلمة المرور غير صحيحة');
+        return { profile: _stripSecret(row), authData: null };
     }
 
     // Re-check the current user's password (used before destructive actions)
     async function verifyPassword(pw) {
         try {
+            const email = currentUser.email || await resolveLoginEmail(currentUser.phone || currentUser.username || '');
+            if (email) { try { await authRequest('token?grant_type=password', { email: email, password: pw }); return true; } catch (e) {} }
             const row = await fetchMyProfile(currentUser.id, true);
             if (row && await passwordMatches(row, pw)) return true;
-            const email = (row && row.email) || (currentUser.phone ? phoneToEmail(currentUser.phone) : '');
-            if (email) { await authRequest('token?grant_type=password', { email: email, password: pw }); return true; }
         } catch (e) {}
         return false;
     }
@@ -7540,6 +7547,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     const ROLE_ACCESS_MSG = 'الدخول إلى صفحة تسكين الشحنات متاح فقط للمدير والمشرف ومدخل البيانات';
     async function completeLogin(profile, authData, welcome) {
         if (authData) applySessionData(authData);
+        if (!profile && authData && authData.user) profile = await fetchMyProfile(authData.user.id);
         if (!profile) { signOutSession(); throw new Error('الحساب غير موجود. الرجاء التواصل مع الإدارة'); }
         if (profile.approved !== true) { signOutSession(); throw new Error('الحساب غير مفعل. الرجاء التواصل مع الإدارة'); }
         if (ALLOWED_LOGIN_ROLES.indexOf(profile.role) < 0) { signOutSession(); localStorage.removeItem('refresh_token'); localStorage.removeItem('current_user'); throw new Error(ROLE_ACCESS_MSG); }
@@ -7643,61 +7651,16 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         if (tb && tb.classList.contains('active') && document.visibilityState === 'visible' && isFullAdmin()) fetchAccounts();
     }, 30000);
 
-    // ======================== إدارة الحسابات على جدول users (بديل دالة admin-users) ========================
-    async function _usersReq(path, method, payload) {
-        const r = await fetch(SUPABASE_BASE + '/rest/v1/' + path, {
-            method: method || 'GET',
-            headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'return=representation' }),
-            body: payload === undefined ? undefined : JSON.stringify(payload)
-        });
-        const t = await r.text();
-        let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
-        if (!r.ok) throw new Error((j && (j.message || j.error)) || 'فشل الاتصال بقاعدة البيانات');
-        return j;
-    }
-    async function _usersTarget(id) {
-        const rows = await _usersReq('users?id=eq.' + encodeURIComponent(id) + '&select=id,username,phone,role,approved', 'GET');
-        const t = rows && rows[0];
-        if (!t) throw new Error('الحساب غير موجود');
-        if (!canManageAccount(t)) throw new Error('ليست لديك صلاحية على هذا الحساب');
-        return t;
-    }
-    async function _usersDupCheck(username, phone, exceptId) {
-        const q = function(v) { return '"' + String(v).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"'; };
-        const rows = await _usersReq('users?select=id,username,phone&or=' + encodeURIComponent('(phone.eq.' + q(phone) + ',username.eq.' + q(username) + ')'), 'GET');
-        (rows || []).forEach(function(u) {
-            if (exceptId && String(u.id) === String(exceptId)) return;
-            if (u.phone === phone) throw new Error('رقم الموبايل مسجل لحساب آخر');
-            if (String(u.username || '').trim().toLowerCase() === String(username).trim().toLowerCase()) throw new Error('اسم المستخدم مستخدم لحساب آخر');
-        });
-    }
-    // action: create | update | delete | approve  — الصلاحيات تُفحص هنا (المشرف: المناديب فقط)
+    // ======================== إدارة الحسابات عبر دالة الخادم admin-users ========================
+    // (تتحقق الدالة من صلاحية المتصل ومن الدور المستهدف على الخادم؛ لا يمكن تجاوزها من المتصفح)
+    // action: create | update | delete | approve | gps
     async function usersAdmin(body) {
-        if (!isFullAdmin() && !(currentUser && currentUser.role === 'supervisor')) throw new Error('ليست لديك صلاحية');
-        const act = body.action;
-        if (act === 'create') {
-            if (accManageableRoles().indexOf(body.role) < 0) throw new Error('ليست لديك صلاحية لإنشاء هذا النوع من الحسابات');
-            if (!body.password || String(body.password).length < 8) throw new Error('كلمة المرور يجب ألا تقل عن 8 أحرف');
-            await _usersDupCheck(body.username, body.phone, null);
-            const hash = await bcrypt.hash(String(body.password), 10);
-            return _usersReq('users', 'POST', [{ username: body.username, phone: body.phone, password: hash, role: body.role, approved: body.approved !== false, tracking_enabled: true }]);
-        }
-        const t = await _usersTarget(body.id);
-        if (act === 'update') {
-            if (accManageableRoles().indexOf(body.role) < 0) throw new Error('ليست لديك صلاحية لهذا النوع من الحسابات');
-            await _usersDupCheck(body.username, body.phone, t.id);
-            const patch = { username: body.username, phone: body.phone, role: body.role, approved: !!body.approved };
-            if (body.password) {
-                if (String(body.password).length < 8) throw new Error('كلمة المرور يجب ألا تقل عن 8 أحرف');
-                patch.password = await bcrypt.hash(String(body.password), 10);
-            }
-            return _usersReq('users?id=eq.' + encodeURIComponent(t.id), 'PATCH', patch);
-        }
-        if (act === 'approve') return _usersReq('users?id=eq.' + encodeURIComponent(t.id), 'PATCH', { approved: !!body.approved });
-        if (act === 'delete') return _usersReq('users?id=eq.' + encodeURIComponent(t.id), 'DELETE');
-        throw new Error('إجراء غير معروف');
+        if (!_session || !_session.access_token) throw new Error('هذه العملية تحتاج جلسة دخول كاملة. سجّل الخروج ثم ادخل من جديد');
+        const r = await fetch(SUPABASE_BASE + '/functions/v1/admin-users', { method: 'POST', headers: SUPABASE_HEADERS, body: JSON.stringify(body) });
+        const out = await r.json().catch(function() { return {}; });
+        if (!r.ok) throw new Error(out.error || out.message || 'فشلت العملية');
+        return out;
     }
-
     function isStaff(u) { u = u || currentUser; return !!u && ['admin', 'manager', 'supervisor'].indexOf(u.role) >= 0; }
     function isFullAdmin(u) { u = u || currentUser; return !!u && (u.role === 'admin' || u.role === 'manager'); }
     function accManageableRoles() {
@@ -7980,9 +7943,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
     async function setRepGps(id, enabled) {
         try {
-            var tgt = await _usersTarget(id);
-            if (tgt.role !== 'rep') throw new Error('GPS للمناديب فقط');
-            await _usersReq('users?id=eq.' + encodeURIComponent(id), 'PATCH', { tracking_enabled: !!enabled });
+            await usersAdmin({ action: 'gps', id: id, enabled: !!enabled });
             fetchAccounts();
         } catch (e) { Swal.fire({ icon: 'error', title: 'تعذّر تغيير إعداد GPS', text: String(e && e.message || e).slice(0, 160) }); }
     }
@@ -8198,8 +8159,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> جاري البحث...';
 
         try {
-            var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=id,username,phone,role,approved&phone=eq.' + encodeURIComponent(phoneVal), {
-                headers: SUPABASE_HEADERS
+            var res = await fetch(SUPABASE_BASE + '/rest/v1/rpc/restore_account_lookup', {
+                method: 'POST', headers: SUPABASE_HEADERS, body: JSON.stringify({ p_phone: phoneVal, p_name: nameVal })
             });
             if (!res.ok) throw new Error('فشل الاتصال بقاعدة البيانات');
             var users = await res.json();
