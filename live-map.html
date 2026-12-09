@@ -176,8 +176,15 @@
                             <button type="button" onclick="clearRoute()" class="text-slate-400 hover:text-rose-500" title="إغلاق"><i class="fas fa-times"></i></button>
                         </div>
                     </div>
-                    <input type="date" id="routeDate" onchange="drawRoute(false)" class="w-full bg-slate-50 dark:bg-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 text-sm font-bold mb-2">
+                    <input type="date" id="routeDate" class="hidden">
+                    <button type="button" id="routeCalToggle" onclick="toggleRouteCal()" class="w-full bg-slate-50 dark:bg-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1.5 text-sm font-bold mb-2 flex items-center justify-between gap-2">
+                        <span class="flex items-center gap-1.5"><i class="fas fa-calendar-days text-indigo-500"></i><span id="routeDayLabel" class="tabular-nums">—</span></span>
+                        <span class="flex items-center gap-1.5"><span id="routeDaysCount" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"></span><i class="fas fa-chevron-down text-slate-400 text-xs"></i></span>
+                    </button>
+                    <div id="routeCal" class="hidden mb-2"></div>
                     <div id="routeSummary" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></div>
+                    <div class="mt-2 text-[10px] text-slate-500 dark:text-slate-400 flex items-center gap-1"><i class="fas fa-clock text-indigo-500"></i> تُحفظ المسارات 15 يوماً فقط</div>
+                    <button type="button" id="routeDelBtn" onclick="deleteRepRoutes()" class="hidden mt-2 w-full px-3 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-500 text-xs font-bold items-center justify-center gap-1.5"><i class="fas fa-trash"></i> حذف سجل مسارات المندوب</button>
                 </div>
                 
                 <button type="button" id="routeChip" onclick="restoreRoute()" style="left:64px;top:16px" class="hidden absolute z-[1000] max-w-[70%] bg-indigo-600 text-white rounded-full px-4 py-2 text-xs font-bold shadow-lg items-center gap-2" dir="rtl" title="إظهار نافذة خط السير"><i class="fas fa-route"></i><span id="routeChipText" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span><i class="fas fa-chevron-down"></i></button>
@@ -210,7 +217,8 @@
                 const uid = await appSessionUid();
                 if (!uid) { window.location.replace('index.html'); return; }
                 const p = await supabaseClient.from(CONFIG.TABLES.USERS).select('role,approved').or('id.eq.' + uid + ',auth_id.eq.' + uid).maybeSingle();
-                if (!p.data || !p.data.approved || ['admin','manager','supervisor'].indexOf(p.data.role) < 0) window.location.replace('index.html');
+                if (!p.data || !p.data.approved || ['admin','manager','supervisor'].indexOf(p.data.role) < 0) { window.location.replace('index.html'); return; }
+                window.myRole = p.data.role; applyRoleUi();
             } catch (e) { window.location.replace('index.html'); }
         })();
 
@@ -528,18 +536,131 @@
             return min >= 60 ? Math.floor(min / 60) + ' س ' + (min % 60) + ' د' : min + ' دقيقة';
         }
 
+        // ===== تقويم أيام المسارات (موحّد مع خريطة QQQ) =====
+        let routeDays = {};      // يوم (بتوقيت القاهرة) -> عدد النقاط
+        let routeCalMonth = '';  // YYYY-MM
+        const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+        const WEEKDAYS_AR = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+        function cairoDay(iso) {
+            try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso)); }
+            catch (e) { return new Date(iso).toISOString().slice(0, 10); }
+        }
+        function applyRoleUi() {
+            const b = document.getElementById('routeDelBtn');
+            if (!b) return;
+            const ok = window.myRole === 'admin' || window.myRole === 'manager';
+            b.classList.toggle('hidden', !ok);
+            b.classList.toggle('flex', ok);
+        }
+        async function loadRouteDays(rep) {
+            const days = {};
+            try {
+                const since = new Date(Date.now() - 16 * 86400000).toISOString();
+                for (let from = 0; from < 20000; from += 1000) {
+                    const res = await supabaseClient.from('rep_locations').select('recorded_at')
+                        .eq('rep_name', rep.rep_id).gte('recorded_at', since)
+                        .order('recorded_at', { ascending: false }).range(from, from + 999);
+                    if (res.error) throw res.error;
+                    (res.data || []).forEach(r => { const d = cairoDay(r.recorded_at); days[d] = (days[d] || 0) + 1; });
+                    if (!res.data || res.data.length < 1000) break;
+                }
+            } catch (e) { console.warn('route days:', e); }
+            if (!routeRep || routeRep.rep_id !== rep.rep_id) return null;
+            routeDays = days;
+            return Object.keys(days).sort().reverse();
+        }
+        function renderRouteLabel() {
+            const v = document.getElementById('routeDate').value;
+            document.getElementById('routeDayLabel').textContent = v ? ('مسار يوم: ' + v) : 'لا توجد مسارات';
+            document.getElementById('routeDaysCount').textContent = Object.keys(routeDays).length + ' يوم';
+        }
+        function renderRouteCal() {
+            renderRouteLabel();
+            const box = document.getElementById('routeCal');
+            const cur = document.getElementById('routeDate').value;
+            const ym = routeCalMonth || (cur || routeTodayStr()).slice(0, 7);
+            routeCalMonth = ym;
+            const y = parseInt(ym.slice(0, 4), 10), m = parseInt(ym.slice(5, 7), 10);
+            const firstDow = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+            const dim = new Date(Date.UTC(y, m, 0)).getUTCDate();
+            let h = '<div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-2 space-y-1.5">';
+            h += '<div class="flex items-center justify-between"><button type="button" onclick="shiftRouteCal(-1)" class="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"><i class="fas fa-chevron-right text-xs"></i></button>';
+            h += '<span class="text-xs font-bold text-slate-700 dark:text-slate-200">' + MONTHS_AR[m - 1] + ' ' + y + '</span>';
+            h += '<button type="button" onclick="shiftRouteCal(1)" class="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"><i class="fas fa-chevron-left text-xs"></i></button></div>';
+            h += '<div class="grid grid-cols-7 gap-0.5 text-center text-[9px] font-bold text-slate-400">' + WEEKDAYS_AR.map(w => '<div>' + w + '</div>').join('') + '</div>';
+            h += '<div class="grid grid-cols-7 gap-0.5">';
+            for (let i = 0; i < firstDow; i++) h += '<div class="h-8"></div>';
+            for (let d = 1; d <= dim; d++) {
+                const key = ym + '-' + String(d).padStart(2, '0');
+                const n = routeDays[key] || 0;
+                if (n > 0) {
+                    const sel = key === cur;
+                    h += '<button type="button" onclick="pickRouteDay(\'' + key + '\')" title="' + key + ' — ' + n + ' نقطة" class="h-8 rounded-lg border text-[11px] font-extrabold flex flex-col items-center justify-center gap-0.5 ' + (sel ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/40') + '"><span class="leading-none">' + d + '</span><span class="w-1.5 h-1.5 rounded-full ' + (sel ? 'bg-white' : 'bg-emerald-500') + '"></span></button>';
+                } else {
+                    h += '<div class="h-8 rounded-lg text-[11px] text-slate-400 opacity-40 flex items-center justify-center">' + d + '</div>';
+                }
+            }
+            h += '</div></div>';
+            box.innerHTML = h;
+        }
+        window.toggleRouteCal = function () {
+            const box = document.getElementById('routeCal');
+            box.classList.toggle('hidden');
+            if (!box.classList.contains('hidden')) renderRouteCal();
+        };
+        window.shiftRouteCal = function (delta) {
+            const y = parseInt(routeCalMonth.slice(0, 4), 10), m = parseInt(routeCalMonth.slice(5, 7), 10);
+            const dt = new Date(Date.UTC(y, m - 1 + delta, 1));
+            routeCalMonth = dt.getUTCFullYear() + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0');
+            renderRouteCal();
+        };
+        window.pickRouteDay = function (key) {
+            document.getElementById('routeDate').value = key;
+            routeCalMonth = key.slice(0, 7);
+            document.getElementById('routeCal').classList.add('hidden');
+            renderRouteLabel();
+            drawRoute(false);
+        };
+        window.deleteRepRoutes = async function () {
+            if (!routeRep || !(window.myRole === 'admin' || window.myRole === 'manager')) return;
+            const name = routeRep.rep_id;
+            const r = await Swal.fire({
+                icon: 'warning', title: 'حذف سجل المسارات',
+                html: 'هل أنت متأكد من حذف جميع مسارات وإحداثيات المندوب <b>' + escH(name) + '</b> نهائياً؟<br><small>لا يمكن التراجع عن هذا الإجراء.</small>',
+                showCancelButton: true, confirmButtonText: 'تأكيد الحذف', cancelButtonText: 'إلغاء', confirmButtonColor: '#ef4444'
+            });
+            if (!r.isConfirmed) return;
+            const res = await supabaseClient.from('rep_locations').delete().eq('rep_name', name);
+            if (res.error) { Swal.fire({ icon: 'error', title: 'تعذر الحذف', text: res.error.message || '' }); return; }
+            clearRoute();
+            noLocationIds.clear();
+            await loadRepsData();
+            Swal.fire({ icon: 'success', title: 'تم حذف سجل مسارات المندوب: ' + name, timer: 1800, showConfirmButton: false });
+        };
+
         window.showRoute = function (repId) {
             const rep = repsData.find(r => String(r.rep_id) === String(repId));
             if (!rep) return;
             routeRep = rep;
             const input = document.getElementById('routeDate');
-            if (!input.value) input.value = routeTodayStr();
+            input.value = '';
+            routeDays = {}; routeCalMonth = '';
+            document.getElementById('routeCal').classList.add('hidden');
             document.getElementById('routeTitle').textContent = 'خط سير: ' + repNm(rep);
             document.getElementById('routePanel').classList.remove('hidden');
             document.getElementById('routeChip').classList.add('hidden');
             document.getElementById('routeChip').classList.remove('flex');
+            document.getElementById('routeSummary').textContent = 'جاري تحميل الأيام المسجّلة...';
+            renderRouteLabel();
             map.closePopup();
-            drawRoute(false);
+            applyRoleUi();
+            loadRouteDays(rep).then(function (list) {
+                if (list === null) return;
+                input.value = list.length ? list[0] : routeTodayStr();
+                routeCalMonth = input.value.slice(0, 7);
+                renderRouteCal();
+                drawRoute(false);
+            });
         };
 
         window.clearRoute = function () {
