@@ -357,8 +357,7 @@
                     marker.bindPopup(buildPopupHTML(rep, info));
                     markers[rep.rep_id] = marker;
                 }
-                
-                checkGeofence(rep);
+
             });
         }
 
@@ -392,13 +391,6 @@
             return R * c;
         }
 
-        function checkGeofence(rep) {
-            const distance = getDistanceFromLatLonInKm(SERVICE_ZONE.center[0], SERVICE_ZONE.center[1], rep.lat, rep.lng);
-            if (distance > SERVICE_ZONE.radiusKm) {
-                console.warn(`Geofence Breach: ${repNm(rep)} is out of bounds by ${(distance - SERVICE_ZONE.radiusKm).toFixed(2)} km!`);
-                // Attach a badge to their info if needed.
-            }
-        }
 
         function buildPopupHTML(rep, info) {
             const dateStr = new Date(rep.timestamp).toLocaleString('ar-EG');
