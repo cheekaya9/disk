@@ -107,6 +107,34 @@
         .dark #map { border-color: #334155; }
         .dark .leaflet-overlay-pane path[stroke="#4f46e5"] { stroke: #818cf8; }
         .dark .nav-header { background: rgba(15, 23, 42, 0.9); border-bottom: 1px solid rgba(255,255,255,0.05); }
+
+        /* ===== شريط الأدوات + بطاقات آخر المواقع — بنفس تصميم تبويب «خريطة GPS» في QQQ ===== */
+        .qm-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; padding-bottom:.75rem; margin-bottom:.75rem; border-bottom:1px solid #e2e8f0; }
+        .qm-bar h2 { margin:0; font-size:1.05rem; font-weight:800; color:#1e293b; display:flex; align-items:center; gap:.5rem; } .qm-bar h2 i { color:#4f46e5; }
+        .qm-bar p { margin:.15rem 0 0; font-size:.7rem; color:#64748b; font-weight:600; }
+        .qm-tools { display:flex; align-items:center; gap:.5rem; }
+        .qm-sel { background:#fff; color:#1e293b; border:1px solid #cbd5e1; border-radius:12px; padding:.5rem .75rem; font-size:.75rem; font-weight:800; font-family:inherit; outline:none; max-width:220px; }
+        .qm-sel:focus { border-color:#4f46e5; box-shadow:0 0 0 3px rgba(79,70,229,.15); }
+        .qm-btn { background:rgba(79,70,229,.1); color:#4f46e5; border:1px solid rgba(79,70,229,.3); border-radius:12px; padding:.5rem .8rem; font-size:.75rem; font-weight:800; font-family:inherit; cursor:pointer; display:flex; align-items:center; gap:.35rem; } .qm-btn:hover { background:rgba(79,70,229,.2); }
+        .qm-note,.qm-status { padding:.5rem .75rem; border-radius:12px; border:1px solid #e2e8f0; background:#fff; font-size:.7rem; font-weight:600; color:#64748b; display:flex; align-items:center; gap:.4rem; margin-bottom:.75rem; }
+        .qm-note i { color:#4f46e5; } .qm-status { justify-content:space-between; }
+        .qm-sec { margin-top:1.5rem; background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:1rem; }
+        .qm-sec h3 { margin:0 0 .75rem; font-size:.8rem; font-weight:800; color:#1e293b; display:flex; align-items:center; gap:.4rem; } .qm-sec h3 i { color:#4f46e5; }
+        .qm-grid { display:grid; grid-template-columns:1fr; gap:.5rem; } @media (min-width:640px){ .qm-grid { grid-template-columns:1fr 1fr; } } @media (min-width:1024px){ .qm-grid { grid-template-columns:repeat(3,1fr); } }
+        .qm-card { padding:.75rem; border-radius:12px; border:1px solid #e2e8f0; background:#f8fafc; display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+        .qm-cl { min-width:0; display:flex; flex-direction:column; gap:2px; }
+        .qm-nm { display:flex; align-items:center; gap:.4rem; font-size:.78rem; font-weight:800; color:#1e293b; } .qm-nm span:last-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .qm-dot { width:8px; height:8px; border-radius:50%; background:#94a3b8; flex-shrink:0; } .qm-dot.live { background:#10b981; animation:qm-pulse 1.5s infinite; }
+        @keyframes qm-pulse { 0%,100% { opacity:1 } 50% { opacity:.4 } }
+        .qm-co { font-size:.68rem; color:#64748b; font-variant-numeric:tabular-nums; } .qm-ag { font-size:.62rem; color:#64748b; }
+        .qm-bt { display:flex; align-items:center; gap:.25rem; flex-shrink:0; }
+        .qm-route { background:rgba(79,70,229,.1); color:#4f46e5; border:0; border-radius:8px; padding:.4rem .7rem; font-size:.68rem; font-weight:800; font-family:inherit; cursor:pointer; } .qm-route:hover { background:rgba(79,70,229,.2); }
+        .qm-ext { padding:.35rem .5rem; border-radius:8px; border:1px solid #cbd5e1; color:#64748b; text-decoration:none; font-size:.7rem; } .qm-ext:hover { color:#4f46e5; }
+        .qm-empty { text-align:center; font-size:.75rem; color:#64748b; padding:1.5rem 0; margin:0; }
+        .dark .qm-bar { border-color:#334155; } .dark .qm-bar h2 { color:#f1f5f9; } .dark .qm-bar p,.dark .qm-co,.dark .qm-ag,.dark .qm-empty { color:#94a3b8; }
+        .dark .qm-sel { background:#1e293b; color:#e2e8f0; border-color:#475569; }
+        .dark .qm-note,.dark .qm-status,.dark .qm-sec { background:#1e293b; border-color:#334155; color:#94a3b8; } .dark .qm-sec h3,.dark .qm-nm { color:#f1f5f9; }
+        .dark .qm-card { background:#0f172a; border-color:#334155; } .dark .qm-ext { border-color:#475569; color:#94a3b8; }
     </style>
 </head>
 <body class="bg-slate-50 transition-colors duration-300">
@@ -151,6 +179,18 @@
 
     <!-- Main Content -->
     <main class="max-w-[1400px] mx-auto px-4 py-6">
+        <div class="qm-bar">
+            <div>
+                <h2><i class="fas fa-compass"></i> تتبع تحركات المناديب (GPS)</h2>
+                <p>يتطلب التتبع موافقة المندوب الصريحة من داخل حسابه مع إمكانية الإيقاف في أي وقت.</p>
+            </div>
+            <div class="qm-tools">
+                <select id="repFilter" class="qm-sel" onchange="onRepFilter(this.value)"><option value="">جميع المناديب</option></select>
+                <button type="button" class="qm-btn" onclick="refreshData()"><i class="fas fa-sync-alt"></i> تحديث</button>
+            </div>
+        </div>
+        <div class="qm-note"><i class="fas fa-clock"></i><span>تُحفظ المسارات 15 يوماً فقط</span></div>
+        <div class="qm-status"><span id="mapStatusText">جاري تهيئة الخريطة...</span><span id="mapStatusCount" class="tabular-nums"></span></div>
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
             
             <!-- List of Reps -->
@@ -201,6 +241,10 @@
             </div>
 
         </div>
+        <section class="qm-sec">
+            <h3><i class="fas fa-map-pin"></i> آخر مواقع المناديب المسجلة</h3>
+            <div id="latestCards"><p class="qm-empty">جاري التحميل...</p></div>
+        </section>
     </main>
 
     <!-- Leaflet JS -->
@@ -301,6 +345,8 @@
                 updateMapMarkers();
                 renderRepsList();
                 updateStats();
+                renderRepFilter();
+                renderLatestCards();
             } catch (err) {
                 console.error("Error fetching map locations:", err);
                 loadProblem = "err:" + ((err && (err.code || err.status)) || "") + " " + ((err && err.message) || String(err));
@@ -517,6 +563,42 @@
             document.getElementById('onlineCount').textContent = online;
             document.getElementById('idleCount').textContent = idle;
             document.getElementById('offlineCount').textContent = offline;
+            const st = document.getElementById('mapStatusText'); if (st) st.textContent = 'الخريطة جاهزة — تحديث تلقائي كل 30 ثانية';
+            const sc = document.getElementById('mapStatusCount'); if (sc) sc.textContent = repsData.length + ' مندوب متاح';
+        }
+
+        // فلتر المندوب (مثل QQQ): مندوب محدد = عرض مساره وتقويم أيامه، «جميع المناديب» = إغلاق المسار وعرض الكل
+        function renderRepFilter() {
+            const sel = document.getElementById('repFilter'); if (!sel) return;
+            const cur = sel.value;
+            const ids = new Map();
+            repsData.forEach(r => ids.set(String(r.rep_id), repNm(r)));
+            noLocationIds.forEach(id => { if (repNames[id]) ids.set(String(id), repNames[id]); });
+            const list = [...ids.entries()].sort((a, b) => a[1].localeCompare(b[1], 'ar'));
+            sel.innerHTML = '<option value="">جميع المناديب (' + list.length + ')</option>' +
+                list.map(([id, n]) => '<option value="' + escH(id) + '"' + (cur === id ? ' selected' : '') + '>' + escH(n) + '</option>').join('');
+        }
+        window.onRepFilter = function (v) {
+            if (!v) { clearRoute(); fitMapToAll(); return; }
+            if (repsData.some(r => String(r.rep_id) === v)) showRoute(v);
+            else Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'لا يوجد موقع مسجّل لهذا المندوب', showConfirmButton: false, timer: 2200 });
+        };
+
+        // بطاقات «آخر مواقع المناديب المسجلة» أسفل الخريطة
+        function renderLatestCards() {
+            const el = document.getElementById('latestCards'); if (!el) return;
+            if (!repsData.length) { el.innerHTML = '<p class="qm-empty">لا توجد إحداثيات GPS مسجلة بعد. عند بدء المندوب للوردية من تطبيقه سيظهر هنا وعلى الخريطة فوراً.</p>'; return; }
+            const list = [...repsData].sort((a, b) => repNm(a).localeCompare(repNm(b), 'ar'));
+            el.innerHTML = '<div class="qm-grid">' + list.map(rep => {
+                const info = getRepStatusInfo(rep);
+                const g = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(rep.lat + ',' + rep.lng);
+                return '<div class="qm-card"><div class="qm-cl">' +
+                    '<div class="qm-nm"><span class="qm-dot ' + (info.status === 'online' ? 'live' : '') + '"></span><span>' + escH(repNm(rep)) + '</span></div>' +
+                    '<div class="qm-co" dir="ltr">' + Number(rep.lat).toFixed(5) + ', ' + Number(rep.lng).toFixed(5) + (rep.speed ? ' · ' + Math.round(rep.speed) + ' km/h' : '') + '</div>' +
+                    '<div class="qm-ag">' + escH(info.text) + '</div></div>' +
+                    '<div class="qm-bt"><button type="button" class="qm-route" onclick="showRoute(\'' + jsq(rep.rep_id) + '\')">المسار</button>' +
+                    '<a href="' + escH(g) + '" target="_blank" rel="noopener noreferrer" class="qm-ext" title="فتح في خرائط جوجل"><i class="fas fa-external-link-alt"></i></a></div></div>';
+            }).join('') + '</div>';
         }
 
         // ===== خط السير (تاريخ مواقع المندوب في يوم معين) =====
@@ -784,10 +866,10 @@
         };
 
         window.refreshData = function() {
-            const icon = document.querySelector('.fa-sync-alt');
-            icon.classList.add('fa-spin');
+            const icons = document.querySelectorAll('.fa-sync-alt');
+            icons.forEach(i => i.classList.add('fa-spin'));
             loadRepsData().then(() => {
-                setTimeout(() => icon.classList.remove('fa-spin'), 500);
+                setTimeout(() => icons.forEach(i => i.classList.remove('fa-spin')), 500);
             });
         };
 
