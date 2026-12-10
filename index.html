@@ -4480,12 +4480,14 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     function populateBulkColumnMenu() {
         const select = document.getElementById('bulkColumnSelect');
         if (!select) return;
+        const prevVal = select.value;
         const excludeCols = ['m', 'code'];
         const allCols = allPossibleColumns.concat(_extraColumns.filter(function(c) { return allPossibleColumns.indexOf(c) === -1; }));
         const cols = allCols.filter(function(c) { return excludeCols.indexOf(c) === -1; });
         select.innerHTML = '<option value="">عمود...</option>' + cols.map(function(c) {
             return '<option value="' + c + '">' + (colDisplay[c] || c) + '</option>';
         }).join('');
+        if (prevVal && cols.indexOf(prevVal) !== -1) select.value = prevVal;
     }
 
     function _applyRepToRow(r, id, rep) {
@@ -4699,7 +4701,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         applyFilters();
         refreshSidebar();
         updateChangesBadge();
-        fetchDailyFilterValues(); // يحدّث القائمة المنسدلة وعدّاد «نشطة» من الخادم بعد الحذف
+        fetchDailyFilterValues(true); // يحدّث القائمة المنسدلة وعدّاد «نشطة» من الخادم بعد الحذف
         Swal.fire('تم الحذف', `تم حذف ${idsToDelete.size} شحنة بنجاح`, 'success');
     }
 
@@ -4740,7 +4742,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 _updateArchiveBtnStyle();
                 Swal.fire({ icon: 'success', title: `تم ${action} ${idsToProcess.size} شحنة`, timer: 1500, showConfirmButton: false });
                 await Promise.all(patchPromises);
-                await fetchDailyFilterValues();
+                await fetchDailyFilterValues(true);
             }
         });
     }
@@ -5521,9 +5523,16 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             if (already.length) return already;
         }
         const result = [];
+        const toFetch = [];
         for (const daily of needed) {
             if (_activeDailyFilter && daily === _activeDailyFilter) { result.push(...fullDataset); }
-            else { try { const rows = await _fetchSingleDaily(daily); result.push(...rows); } catch(e) {} }
+            else { toFetch.push(daily); }
+        }
+        const CONCURRENCY = 4;
+        for (let i = 0; i < toFetch.length; i += CONCURRENCY) {
+            const batch = toFetch.slice(i, i + CONCURRENCY);
+            const settled = await Promise.all(batch.map(d => _fetchSingleDaily(d).catch(() => [])));
+            settled.forEach(rows => { if (rows && rows.length) result.push(...rows); });
         }
         return result;
     }
@@ -6280,7 +6289,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 await ccUploadForPayload(payload);
                 _clearAllSyncFailures();
                 updateChangesBadge();
-                fetchDailyFilterValues();
+                fetchDailyFilterValues(true);
                 const uploadedDaily = payload.length ? payload[0]["اليومية"] : (_serverDailyValue || '');
                 if (uploadedDaily) {
                     await loadFromServer(uploadedDaily);
@@ -7884,7 +7893,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             localStorage.setItem('employee_name', user.username);
         }
         document.getElementById('dailyFilter').style.display = 'inline-block';
-        await fetchDailyFilterValues();
+        await fetchDailyFilterValues(true);
         const sel = document.getElementById('dailyFilter');
         if (sel.options.length > 0) {
             sel.selectedIndex = 0;
@@ -8079,20 +8088,27 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         return b || '<span class="perm-none">قراءة فقط</span>';
     }
 
-    async function loadRepAccountNames() {
+    var _repAccountsInFlight = null;
+    async function loadRepAccountNames(force) {
+        if (!force && repAccountNames.length && Date.now() - _repAccountsFetchedAt < 15000) return;
+        if (_repAccountsInFlight) return _repAccountsInFlight;
         _repAccountsFetchedAt = Date.now();
-        try {
-            // أسماء المناديب المفعّلين من جدول users (بدل دالة rep_names غير الموجودة في QQQ)
-            var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=username&role=eq.rep&approved=eq.true&order=username', { headers: SUPABASE_HEADERS });
-            if (!res.ok) return;
-            var users = await res.json();
-            if (!Array.isArray(users)) return;
-            repAccountNames = Array.from(new Set((users || [])
-                .filter(function(u) { return u && u.username; })
-                .map(function(u) { return normalize(u.username); })
-                .filter(function(n) { return !!n; }))).sort(function(a, b) { return a.localeCompare(b, 'ar'); });
-            populateBulkRepsMenu();
-        } catch (e) { /* keep the last known list */ }
+        _repAccountsInFlight = (async function() {
+            try {
+                // أسماء المناديب المفعّلين من جدول users (بدل دالة rep_names غير الموجودة في QQQ)
+                var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=username&role=eq.rep&approved=eq.true&order=username', { headers: SUPABASE_HEADERS });
+                if (!res.ok) return;
+                var users = await res.json();
+                if (!Array.isArray(users)) return;
+                repAccountNames = Array.from(new Set((users || [])
+                    .filter(function(u) { return u && u.username; })
+                    .map(function(u) { return normalize(u.username); })
+                    .filter(function(n) { return !!n; }))).sort(function(a, b) { return a.localeCompare(b, 'ar'); });
+                populateBulkRepsMenu();
+            } catch (e) { /* keep the last known list */ }
+            finally { _repAccountsInFlight = null; }
+        })();
+        return _repAccountsInFlight;
     }
 
     // الاتصال: متصل = آخر ظهور خلال 5 دقائق (للمدير فقط)
@@ -8475,90 +8491,110 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         });
     }
 
-    async function fetchDailyFilterValues() {
-        try {
-            const baseUrl = `${SUPABASE_BASE}/rest/v1/invoices?select=%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9,%D8%A7%D8%B1%D8%B4%D9%8A%D9%81,created_at&%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9=not.is.null&order=%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9`;
-            const PAGE_SIZE = 1000;
-            const firstRes = await fetch(`${baseUrl}&limit=${PAGE_SIZE}&offset=0`, {
-                headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'count=exact' })
-            });
-            if (!firstRes.ok) return;
-            let allRows = await firstRes.json();
-            if (!Array.isArray(allRows)) return; /* قائمة فارغة مقبولة: لا يوميات */
-            const contentRange = firstRes.headers.get('content-range');
-            let totalCount = 0;
-            if (contentRange) {
-                const match = contentRange.match(/\/(\d+)$/);
-                if (match) totalCount = parseInt(match[1], 10);
-            }
-            if (!totalCount || totalCount <= PAGE_SIZE) totalCount = allRows.length;
-            const totalPages = Math.ceil(totalCount / PAGE_SIZE);
-            if (totalPages > 1) {
-                const pagePromises = [];
-                for (let p = 1; p < totalPages; p++) {
-                    const offset = p * PAGE_SIZE;
-                    pagePromises.push(
-                        fetch(`${baseUrl}&limit=${PAGE_SIZE}&offset=${offset}`, { headers: SUPABASE_HEADERS })
-                            .then(r => r.ok ? r.json() : [])
-                    );
-                }
-                const pageResults = await Promise.all(pagePromises);
-                pageResults.forEach(rows => {
-                    if (rows && rows.length) allRows = allRows.concat(rows);
-                });
-            }
-            // Group by daily value, track archive status + latest created_at
-            const dailyMap = {};
-            allRows.forEach(d => {
-                const val = d['اليومية'];
-                if (!val) return;
-                if (!dailyMap[val]) dailyMap[val] = { total: 0, archived: 0, latestCreatedAt: 0 };
-                dailyMap[val].total++;
-                if (d['ارشيف'] === 'true' || d['ارشيف'] === '1') dailyMap[val].archived++;
-                const ts = d.created_at ? new Date(d.created_at).getTime() : 0;
-                if (ts > dailyMap[val].latestCreatedAt) dailyMap[val].latestCreatedAt = ts;
-            });
-            const values = Object.keys(dailyMap);
-            // Sort by parsed date descending, fallback to created_at
-            values.sort((a, b) => {
-                const da = parseDailyDate(a), db = parseDailyDate(b);
-                if (da && da.ts != null && db && db.ts != null) return db.ts - da.ts;
-                if (da && da.ts != null) return -1;
-                if (db && db.ts != null) return 1;
-                if (da && db && da.date != null && db.date != null) return db.date - da.date;
-                if (da && da.date != null) return -1;
-                if (db && db.date != null) return 1;
-                const tsA = dailyMap[a].latestCreatedAt, tsB = dailyMap[b].latestCreatedAt;
-                if (tsA && tsB) return tsB - tsA;
-                if (tsA) return -1; if (tsB) return 1;
-                return a.localeCompare(b);
-            });
-            const select = document.getElementById('dailyFilter');
-            const filtered = values.filter(v => {
-                const info = dailyMap[v];
-                if (!info || info.total === 0) return false;
-                const isFullyArchived = info.archived === info.total;
-                if (_archiveFilter === 'active' && isFullyArchived) return false;
-                if (_archiveFilter === 'archived' && !isFullyArchived) return false;
-                return true;
-            });
-            select.innerHTML = '<option value="">اختر اليومية</option>' + filtered.map(v => {
-                const info = dailyMap[v];
-                const isArchived = info && info.total > 0 && info.archived === info.total;
-                const style = isArchived ? ' style="color:#dc3545"' : '';
-                return '<option value="' + escapeHtml(v) + '"' + style + '>' + escapeHtml(v) + '</option>';
-            }).join('');
-            if (_activeDailyFilter && filtered.includes(_activeDailyFilter)) {
-                select.value = _activeDailyFilter;
-            } else {
-                _activeDailyFilter = '';
-                select.value = '';
-            }
-            _archiveDailyCount = filtered.length;
-            _updateArchiveBtnStyle();
-        } catch(e) {
-            console.warn('Failed to fetch daily filter values:', e);
+    let _dailyValuesCache = null;
+    let _dailyValuesInFlight = null;
+
+    function _renderDailyFilterSelect() {
+        if (!_dailyValuesCache) return;
+        const { dailyMap, values } = _dailyValuesCache;
+        const select = document.getElementById('dailyFilter');
+        const filtered = values.filter(v => {
+            const info = dailyMap[v];
+            if (!info || info.total === 0) return false;
+            const isFullyArchived = info.archived === info.total;
+            if (_archiveFilter === 'active' && isFullyArchived) return false;
+            if (_archiveFilter === 'archived' && !isFullyArchived) return false;
+            return true;
+        });
+        select.innerHTML = '<option value="">اختر اليومية</option>' + filtered.map(v => {
+            const info = dailyMap[v];
+            const isArchived = info && info.total > 0 && info.archived === info.total;
+            const style = isArchived ? ' style="color:#dc3545"' : '';
+            return '<option value="' + escapeHtml(v) + '"' + style + '>' + escapeHtml(v) + '</option>';
+        }).join('');
+        if (_activeDailyFilter && filtered.includes(_activeDailyFilter)) {
+            select.value = _activeDailyFilter;
+        } else {
+            _activeDailyFilter = '';
+            select.value = '';
         }
+        _archiveDailyCount = filtered.length;
+        _updateArchiveBtnStyle();
+    }
+
+    async function fetchDailyFilterValues(forceRefresh) {
+        if (!forceRefresh && _dailyValuesCache) {
+            _renderDailyFilterSelect();
+            return;
+        }
+        if (_dailyValuesInFlight) return _dailyValuesInFlight;
+        _dailyValuesInFlight = (async () => {
+            try {
+                const baseUrl = `${SUPABASE_BASE}/rest/v1/invoices?select=%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9,%D8%A7%D8%B1%D8%B4%D9%8A%D9%81,created_at&%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9=not.is.null&order=%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9`;
+                const PAGE_SIZE = 1000;
+                const firstRes = await fetch(`${baseUrl}&limit=${PAGE_SIZE}&offset=0`, {
+                    headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'count=exact' })
+                });
+                if (!firstRes.ok) return;
+                let allRows = await firstRes.json();
+                if (!Array.isArray(allRows)) return; /* قائمة فارغة مقبولة: لا يوميات */
+                const contentRange = firstRes.headers.get('content-range');
+                let totalCount = 0;
+                if (contentRange) {
+                    const match = contentRange.match(/\/(\d+)$/);
+                    if (match) totalCount = parseInt(match[1], 10);
+                }
+                if (!totalCount || totalCount <= PAGE_SIZE) totalCount = allRows.length;
+                const totalPages = Math.ceil(totalCount / PAGE_SIZE);
+                if (totalPages > 1) {
+                    const pagePromises = [];
+                    for (let p = 1; p < totalPages; p++) {
+                        const offset = p * PAGE_SIZE;
+                        pagePromises.push(
+                            fetch(`${baseUrl}&limit=${PAGE_SIZE}&offset=${offset}`, { headers: SUPABASE_HEADERS })
+                                .then(r => r.ok ? r.json() : [])
+                        );
+                    }
+                    const pageResults = await Promise.all(pagePromises);
+                    pageResults.forEach(rows => {
+                        if (rows && rows.length) allRows = allRows.concat(rows);
+                    });
+                }
+                // Group by daily value, track archive status + latest created_at
+                const dailyMap = {};
+                allRows.forEach(d => {
+                    const val = d['اليومية'];
+                    if (!val) return;
+                    if (!dailyMap[val]) dailyMap[val] = { total: 0, archived: 0, latestCreatedAt: 0 };
+                    dailyMap[val].total++;
+                    if (d['ارشيف'] === 'true' || d['ارشيف'] === '1') dailyMap[val].archived++;
+                    const ts = d.created_at ? new Date(d.created_at).getTime() : 0;
+                    if (ts > dailyMap[val].latestCreatedAt) dailyMap[val].latestCreatedAt = ts;
+                });
+                const values = Object.keys(dailyMap);
+                // Sort by parsed date descending, fallback to created_at
+                values.sort((a, b) => {
+                    const da = parseDailyDate(a), db = parseDailyDate(b);
+                    if (da && da.ts != null && db && db.ts != null) return db.ts - da.ts;
+                    if (da && da.ts != null) return -1;
+                    if (db && db.ts != null) return 1;
+                    if (da && db && da.date != null && db.date != null) return db.date - da.date;
+                    if (da && da.date != null) return -1;
+                    if (db && db.date != null) return 1;
+                    const tsA = dailyMap[a].latestCreatedAt, tsB = dailyMap[b].latestCreatedAt;
+                    if (tsA && tsB) return tsB - tsA;
+                    if (tsA) return -1; if (tsB) return 1;
+                    return a.localeCompare(b);
+                });
+                _dailyValuesCache = { dailyMap, values, fetchedAt: Date.now() };
+                _renderDailyFilterSelect();
+            } catch(e) {
+                console.warn('Failed to fetch daily filter values:', e);
+            } finally {
+                _dailyValuesInFlight = null;
+            }
+        })();
+        return _dailyValuesInFlight;
     }
 
     // ======================== LOAD FROM SUPABASE ========================
@@ -8672,17 +8708,34 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     var CC_FILL = ['#fde68a','#bbf7d0','#bfdbfe','#fecaca','#e9d5ff','#16a34a','#dc2626','#2563eb','#f59e0b','#475569','#000000'];
     function ccCanUse() { return !!currentUser && (isStaff() || currentUser.role === 'user'); }
     async function ccLoad() {
-        cellColors = {};
+        var nextColors = {};
         try {
-            var from = 0, step = 1000;
-            for (;;) {
-                var res = await fetch(SUPABASE_BASE + '/rest/v1/cell_colors?select=code,col,f,b,w&order=code,col', { headers: Object.assign({}, SUPABASE_HEADERS, { 'Range': from + '-' + (from + step - 1) }) });
-                if (!res.ok) break;
-                var rows = await res.json();
-                rows.forEach(function(x) { (cellColors[x.code] = cellColors[x.code] || {})[x.col] = { f: x.f, b: x.b, w: x.w }; });
-                if (rows.length < step) break;
-                from += step;
+            var step = 1000;
+            var baseUrl = SUPABASE_BASE + '/rest/v1/cell_colors?select=code,col,f,b,w&order=code,col';
+            var firstRes = await fetch(baseUrl + '&limit=' + step + '&offset=0', {
+                headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'count=exact' })
+            });
+            if (!firstRes.ok) { cellColors = nextColors; return; }
+            var allRows = await firstRes.json();
+            if (!Array.isArray(allRows)) { cellColors = nextColors; return; }
+            var cr = firstRes.headers.get('content-range');
+            var totalCount = 0;
+            if (cr) { var m = cr.match(/\/(\d+)$/); if (m) totalCount = parseInt(m[1], 10); }
+            if (!totalCount || totalCount <= step) totalCount = allRows.length;
+            var totalPages = Math.ceil(totalCount / step);
+            if (totalPages > 1) {
+                var pagePromises = [];
+                for (var p = 1; p < totalPages; p++) {
+                    pagePromises.push(
+                        fetch(baseUrl + '&limit=' + step + '&offset=' + (p * step), { headers: SUPABASE_HEADERS })
+                            .then(function(r) { return r.ok ? r.json() : []; })
+                    );
+                }
+                var pages = await Promise.all(pagePromises);
+                pages.forEach(function(rows) { if (Array.isArray(rows) && rows.length) allRows = allRows.concat(rows); });
             }
+            allRows.forEach(function(x) { (nextColors[x.code] = nextColors[x.code] || {})[x.col] = { f: x.f, b: x.b, w: x.w }; });
+            cellColors = nextColors;
         } catch (e) { console.warn('cell colors', e); }
     }
     function ccStyle(code, col) {
@@ -8708,7 +8761,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
     async function ccApply(opt) {
         var t = ccTargets();
-        if (!t.length) return;
+        if (!t.length) {
+            if (selectedIds.size) Swal.fire({ toast: true, position: 'top', icon: 'info', title: 'الشحنات المحددة بدون كود شحنة للتلوين', showConfirmButton: false, timer: 2600 });
+            return;
+        }
         var ups = {}, dels = [];
         t.forEach(function(x) {
             var col = opt.row ? '*' : x.col;
@@ -8724,6 +8780,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             ups[x.code + '|' + col] = { code: x.code, col: col, f: n.f, b: n.b, w: !!n.w };
         });
         requestRender();
+        if (!_dataFromServer) return;
         _syncBegin();
         try {
             var arr = Object.keys(ups).map(function(k) { return ups[k]; });
@@ -8894,7 +8951,9 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         });
     })();
 
+    let _loadServerSeq = 0;
     async function loadFromServer(dailyValue) {
+        const seq = ++_loadServerSeq;
         _pendingSyncFailures.clear();
         _updateUploadBtnFlash();
         if (!dailyValue) {
@@ -8914,7 +8973,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             }
             return;
         }
-        showLoading(true, `جاري تحميل بيانات اليومية: ${dailyValue}...`, 10);
+        showLoading(true, `جاري تحميل بيانات اليومية: ${dailyValue}...`, 15);
         try {
             const encoded = encodeURIComponent(dailyValue);
             const baseUrl = `${SUPABASE_BASE}/rest/v1/invoices?select=*&%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9=eq.${encoded}&order=%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9`;
@@ -8922,12 +8981,15 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             let allRows = [];
             let totalCount = 0;
 
-            // Fetch first page with count
+            // Fetch cell colors & first page of invoices in parallel
+            const ccPromise = ccLoad();
             const firstRes = await fetch(`${baseUrl}&limit=${PAGE_SIZE}&offset=0`, {
                 headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'count=exact' })
             });
             if (!firstRes.ok) throw new Error('فشل تحميل البيانات من الخادم');
+            if (seq !== _loadServerSeq) return;
             const firstRows = await firstRes.json();
+            if (seq !== _loadServerSeq) return;
             if (!firstRows || !firstRows.length) {
                 showLoading(false);
                 Swal.fire({ icon: 'info', title: 'لا توجد بيانات', text: `لا توجد فواتير لليومية: ${dailyValue}` });
@@ -8967,8 +9029,9 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     if (rows && rows.length) allRows = allRows.concat(rows);
                 });
             }
+            if (seq !== _loadServerSeq) return;
 
-            showLoading(true, `جاري تجهيز ${allRows.length} فاتورة...`, 60);
+            showLoading(true, `جاري تجهيز ${allRows.length} فاتورة...`, 70);
             fullDataset = allRows.map((r, i) => {
                 const item = { _id: i };
                 for (const arabicKey in r) {
@@ -8992,7 +9055,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             await sleep(0);
             buildCaches();
             buildStatsCache();
-            await ccLoad();
+            await ccPromise;
+            if (seq !== _loadServerSeq) return;
             modifiedCells.clear(); _deletedRowIds.clear(); actionHistory = []; errorCache.clear(); updateChangesBadge(); _sidebarCache = {};
             applyFilters(); refreshSidebar();
             updateDailyFilterColor();
