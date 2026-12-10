@@ -1141,6 +1141,58 @@
         .acc-group-row { background: #f1f5f9; font-weight: 800; } .acc-group-row td { padding: 0.5rem 0.75rem !important; color: #475569 !important; text-align: right !important; }
         .perm-none { font-size: 0.68rem; color: #94a3b8; }
 
+
+        /* ===== إدارة الحسابات — نفس تصميم لوحة QQQ (بطاقات + نموذج داخل الصفحة) ===== */
+        .qa-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; padding-bottom:.75rem; margin-bottom:1rem; border-bottom:1px solid #e2e8f0; }
+        .qa-title { font-size:1.1rem; font-weight:800; margin:0; display:flex; align-items:center; gap:.5rem; } .qa-title i,.qa-sub i { color:var(--primary); }
+        .qa-head-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+        .qa-btn { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; border-radius:12px; font-weight:800; font-size:.8rem; padding:.55rem 1rem; cursor:pointer; font-family:inherit; border:1px solid transparent; transition:all .15s; }
+        .qa-btn:active { transform:scale(.97); } .qa-btn:disabled { opacity:.6; cursor:default; }
+        .qa-btn-pri { background:var(--primary); color:#fff; box-shadow:0 1px 2px rgba(0,0,0,.12); } .qa-btn-pri:hover { filter:brightness(1.08); }
+        .qa-btn-ghost { background:#fff; color:#1e293b; border-color:#e2e8f0; } .qa-btn-ghost:hover { background:#f1f5f9; }
+        .qa-panel { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:1rem; margin-bottom:1rem; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+        .qa-form { border-color:rgba(79,70,229,.4); box-shadow:0 4px 14px rgba(15,23,42,.08); }
+        .qa-form-head,.qa-list-head { display:flex; align-items:center; justify-content:space-between; gap:.75rem; flex-wrap:wrap; }
+        .qa-form-head { padding-bottom:.6rem; margin-bottom:.8rem; border-bottom:1px solid #e2e8f0; }
+        .qa-form-head h3,.qa-sub { font-size:.9rem; font-weight:800; margin:0; display:flex; align-items:center; gap:.5rem; }
+        .qa-link { background:none; border:0; color:#64748b; font-weight:800; font-size:.75rem; cursor:pointer; padding:.25rem .5rem; border-radius:8px; font-family:inherit; } .qa-link:hover { background:rgba(0,0,0,.05); }
+        .qa-form-grid { display:grid; grid-template-columns:1fr; gap:.8rem; } @media (min-width:640px){ .qa-form-grid { grid-template-columns:1fr 1fr; } }
+        .qa-field label { font-size:.72rem; font-weight:800; color:#64748b; display:block; margin-bottom:.25rem; }
+        .qa-inp { position:relative; display:flex; align-items:center; }
+        .qa-inp > i { position:absolute; right:.8rem; color:#94a3b8; font-size:.85rem; pointer-events:none; }
+        .qa-inp input,.qa-inp select { width:100%; background:#f8fafc; color:#1e293b; border:1px solid #cbd5e1; border-radius:12px; padding:.6rem .8rem .6rem 2.2rem; padding-right:2.4rem; font-size:.85rem; font-family:inherit; outline:none; }
+        .qa-inp input:focus,.qa-inp select:focus,.qa-search:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(79,70,229,.15); }
+        .qa-eye { position:absolute; left:.7rem; background:none; border:0; color:#94a3b8; cursor:pointer; } .qa-eye:hover { color:#1e293b; }
+        .qa-checks { display:flex; align-items:flex-end; } .qa-check { display:flex; align-items:center; gap:.5rem; font-size:.78rem; font-weight:800; cursor:pointer; margin:0 !important; color:inherit !important; } .qa-check input { width:16px; height:16px; }
+        .qa-form-actions { display:flex; justify-content:flex-end; gap:.5rem; margin-top:.9rem; }
+        .qa-search { width:100%; max-width:260px; background:#f8fafc; color:#1e293b; border:1px solid #cbd5e1; border-radius:12px; padding:.5rem .8rem; font-size:.8rem; font-family:inherit; outline:none; }
+        .qa-tabs { display:flex; flex-wrap:wrap; gap:4px; padding:4px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; width:fit-content; max-width:100%; margin:.8rem 0; }
+        .qa-tab { border:0; background:transparent; color:#64748b; font-weight:800; font-size:.75rem; padding:.4rem .8rem; border-radius:8px; cursor:pointer; white-space:nowrap; font-family:inherit; } .qa-tab:hover { color:#1e293b; }
+        .qa-tab.active { background:var(--primary); color:#fff; box-shadow:0 1px 2px rgba(0,0,0,.15); }
+        .qa-grid { display:grid; grid-template-columns:1fr; gap:.75rem; } @media (min-width:768px){ .qa-grid { grid-template-columns:1fr 1fr; } }
+        .qa-card { border:1px solid #e2e8f0; background:#f8fafc; border-radius:12px; padding:1rem; display:flex; flex-direction:column; justify-content:space-between; gap:.75rem; transition:border-color .15s; } .qa-card:hover { border-color:#cbd5e1; }
+        .qa-card.off { opacity:.75; border-style:dashed; border-color:rgba(239,68,68,.35); background:rgba(239,68,68,.05); }
+        .qa-top { display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+        .qa-name { font-weight:800; font-size:.88rem; margin:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .qa-name small { color:var(--primary); font-weight:800; font-size:.68rem; }
+        .qa-role { font-size:.72rem; font-weight:800; flex-shrink:0; }
+        .qa-meta { font-size:.75rem; color:#64748b; display:flex; align-items:center; gap:.5rem; margin-top:.25rem; font-variant-numeric:tabular-nums; }
+        .qa-acts { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.4rem; border-top:1px solid #e2e8f0; padding-top:.75rem; }
+        .qa-act { display:inline-flex; align-items:center; gap:.3rem; font-size:.72rem; font-weight:800; padding:.38rem .7rem; border-radius:8px; border:1px solid #e2e8f0; background:#fff; color:#1e293b; cursor:pointer; font-family:inherit; transition:all .15s; } .qa-act:hover { background:#f1f5f9; }
+        .qa-act.ok { background:rgba(16,185,129,.1); color:#10b981; border-color:rgba(16,185,129,.25); } .qa-act.ok:hover { background:rgba(16,185,129,.2); }
+        .qa-act.bad { background:rgba(239,68,68,.08); color:#ef4444; border-color:rgba(239,68,68,.25); } .qa-act.bad:hover { background:rgba(239,68,68,.18); }
+        .qa-act.gps-on { background:rgba(16,185,129,.15); color:#059669; border-color:rgba(16,185,129,.35); }
+        .qa-note { font-size:.68rem; font-weight:800; padding:.3rem .7rem; border-radius:8px; background:#e2e8f0; color:#64748b; }
+        .qa-warn { font-size:.68rem; font-weight:800; color:#dc2626; }
+        .qa-empty { grid-column:1/-1; text-align:center; color:#64748b; padding:2rem 1rem; font-size:.8rem; font-weight:600; }
+        body[data-bs-theme="dark"] .qa-head,body[data-bs-theme="dark"] .qa-form-head,body[data-bs-theme="dark"] .qa-acts { border-color:#334155; }
+        body[data-bs-theme="dark"] .qa-panel { background:#1e293b; border-color:#334155; }
+        body[data-bs-theme="dark"] .qa-btn-ghost,body[data-bs-theme="dark"] .qa-act { background:#1e293b; color:#e2e8f0; border-color:#334155; }
+        body[data-bs-theme="dark"] .qa-btn-ghost:hover,body[data-bs-theme="dark"] .qa-act:hover { background:#334155; }
+        body[data-bs-theme="dark"] .qa-inp input,body[data-bs-theme="dark"] .qa-inp select,body[data-bs-theme="dark"] .qa-search,body[data-bs-theme="dark"] .qa-tabs { background:#0f172a; color:#e2e8f0; border-color:#475569; }
+        body[data-bs-theme="dark"] .qa-tabs { border-color:#334155; } body[data-bs-theme="dark"] .qa-tab:hover { color:#f1f5f9; }
+        body[data-bs-theme="dark"] .qa-card { background:#0f172a; border-color:#334155; } body[data-bs-theme="dark"] .qa-card.off { background:rgba(239,68,68,.08); border-color:rgba(239,68,68,.35); }
+        body[data-bs-theme="dark"] .qa-note { background:#334155; color:#94a3b8; } body[data-bs-theme="dark"] .qa-act.gps-on { color:#34d399; }
+        body[data-bs-theme="dark"] .qa-field label,body[data-bs-theme="dark"] .qa-meta,body[data-bs-theme="dark"] .qa-link { color:#94a3b8; }
         /* Daily filter dropdown */
         .acc-online-count { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; font-size:.8rem; font-weight:700; background:rgba(16,185,129,.12); color:#047857; border:1px solid rgba(16,185,129,.3); }
         .acc-online-count::before { content:""; width:8px; height:8px; border-radius:50%; background:#10b981; }
@@ -2207,26 +2259,38 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         </section>
         </div><!-- /shipmentsSection -->
             <div id="accountsSection" class="accounts-section">
-                <div class="accounts-toolbar">
-                    <button class="btn btn-primary rounded-pill" onclick="showAccountModal()"><i class="fas fa-plus me-1"></i> إضافة حساب</button>
-                    <span id="onlineCountBadge" class="acc-online-count" style="display:none"></span>
-                    <button class="btn btn-outline-secondary rounded-pill" onclick="fetchAccounts()"><i class="fas fa-sync me-1"></i> تحديث</button>
+                <div class="qa-head">
+                    <h2 class="qa-title"><i class="fas fa-users"></i> إدارة الحسابات</h2>
+                    <div class="qa-head-actions">
+                        <span id="onlineCountBadge" class="acc-online-count" style="display:none"></span>
+                        <button type="button" class="qa-btn qa-btn-ghost" onclick="fetchAccounts()" title="تحديث"><i class="fas fa-sync"></i> تحديث</button>
+                        <button type="button" class="qa-btn qa-btn-pri" onclick="showAccountModal()"><i class="fas fa-user-plus"></i> إضافة حساب جديد</button>
+                    </div>
                 </div>
-                <div class="accounts-table-wrap">
-                    <table>
-                        <thead><tr>
-                            <th>#</th>
-                            <th>اسم المستخدم</th>
-                            <th>رقم الموبايل</th>
-                            <th>النوع</th>
-                            <th>الحالة</th>
-                            <th class="acc-presence-col" style="display:none">GPS</th>
-                            <th>الإجراءات</th>
-                        </tr></thead>
-                        <tbody id="accountsTableBody">
-                            <tr><td colspan="7" class="accounts-empty">جاري تحميل الحسابات...</td></tr>
-                        </tbody>
-                    </table>
+                <div id="accFormPanel" class="qa-panel qa-form" style="display:none">
+                    <div class="qa-form-head"><h3 id="accountModalTitle"><i class="fas fa-user-plus"></i> إنشاء حساب جديد</h3><button type="button" class="qa-link" onclick="closeAccountModal()">الغاء</button></div>
+                    <div class="qa-form-grid">
+                        <div class="qa-field"><label>اسم المستخدم</label><div class="qa-inp"><i class="fas fa-user"></i><input type="text" id="accUsername" placeholder="أحمد علي محمد"></div></div>
+                        <div class="qa-field"><label>رقم الموبايل</label><div class="qa-inp"><i class="fas fa-phone"></i><input type="tel" dir="ltr" id="accPhone" placeholder="01xxxxxxxxx"></div></div>
+                        <div class="qa-field"><label id="accPasswordLabel">كلمة المرور</label><div class="qa-inp"><i class="fas fa-lock"></i><input type="password" dir="ltr" id="accPassword" placeholder="••••••••"><button type="button" class="qa-eye" onclick="var i=document.getElementById('accPassword');i.type=i.type==='password'?'text':'password'"><i class="fas fa-eye"></i></button></div></div>
+                        <div class="qa-field"><label>صلاحية الحساب</label><div class="qa-inp"><i class="fas fa-shield-halved"></i><select id="accRole"></select></div></div>
+                        <div class="qa-field qa-checks"><label class="qa-check"><input type="checkbox" id="accApproved" checked><span>تفعيل الحساب مباشرة</span></label></div>
+                    </div>
+                    <div class="acc-perms" id="accPermsBox" style="display:none">
+                        <div class="acc-perms-title"><i class="fas fa-keyboard me-1"></i> صلاحيات صفحة داتا انتري</div>
+                        <label class="acc-perm"><input type="checkbox" id="accCanAdd"> إضافة</label>
+                        <label class="acc-perm"><input type="checkbox" id="accCanEdit"> تعديل</label>
+                        <label class="acc-perm"><input type="checkbox" id="accCanDelete"> حذف</label>
+                    </div>
+                    <div class="qa-form-actions"><button type="button" class="qa-btn qa-btn-ghost" onclick="closeAccountModal()">الغاء</button><button type="button" class="qa-btn qa-btn-pri" id="accountSaveBtn" onclick="saveAccount()">إنشاء الحساب</button></div>
+                </div>
+                <div class="qa-panel">
+                    <div class="qa-list-head">
+                        <h3 class="qa-sub"><i class="fas fa-users"></i> قائمة الحسابات (<span id="accCount">0</span>)</h3>
+                        <input type="text" id="accSearch" class="qa-search" placeholder="البحث باسم أو هاتف...">
+                    </div>
+                    <div class="qa-tabs" id="accRoleTabs"></div>
+                    <div id="accountsGrid" class="qa-grid"><div class="qa-empty">جاري تحميل الحسابات...</div></div>
                 </div>
             </div>
 
@@ -2342,43 +2406,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         <div class="modal-actions">
             <button class="btn btn-outline-secondary rounded-pill" onclick="closeMyAccount()">إلغاء</button>
             <button class="btn btn-primary rounded-pill" id="myAccSaveBtn" onclick="saveMyPassword()"><i class="fas fa-save"></i> حفظ</button>
-        </div>
-    </div>
-</div>
-
-<div id="accountModalOverlay" class="account-modal-overlay">
-    <div class="account-modal-card">
-        <h4 id="accountModalTitle">إضافة حساب جديد</h4>
-        <div class="form-group">
-            <label>اسم المستخدم</label>
-            <input type="text" id="accUsername" placeholder="اسم المستخدم">
-        </div>
-        <div class="form-group">
-            <label>رقم الموبايل</label>
-            <input type="tel" id="accPhone" placeholder="رقم الموبايل">
-        </div>
-        <div class="form-group">
-            <label id="accPasswordLabel">كلمة المرور</label>
-            <input type="password" id="accPassword" placeholder="كلمة المرور">
-        </div>
-        <div class="form-group">
-            <label>نوع الحساب</label>
-            <select id="accRole"></select>
-        </div>
-        <div class="form-check">
-            <input type="checkbox" id="accApproved" checked>
-            <label for="accApproved">مفعل</label>
-        </div>
-        <div class="acc-perms" id="accPermsBox">
-            <div class="acc-perms-title"><i class="fas fa-keyboard me-1"></i> صلاحيات صفحة داتا انتري</div>
-            <label class="acc-perm"><input type="checkbox" id="accCanAdd"> إضافة</label>
-            <label class="acc-perm"><input type="checkbox" id="accCanEdit"> تعديل</label>
-            <label class="acc-perm"><input type="checkbox" id="accCanDelete"> حذف</label>
-            <div class="acc-perms-note">من لا يملك أي صلاحية يرى الصفحة للقراءة فقط (حساب مستخدم)، والمدير العام والمدير يملكان الثلاث دائمًا.</div>
-        </div>
-        <div class="modal-actions">
-            <button class="btn btn-outline-secondary rounded-pill" onclick="closeAccountModal()">إلغاء</button>
-            <button class="btn btn-primary rounded-pill" id="accountSaveBtn" onclick="saveAccount()">حفظ</button>
         </div>
     </div>
 </div>
@@ -4238,13 +4265,13 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             var inp = document.getElementById('bulkRepInput');
             if (inp) inp.value = name;
             loadRepAccountNames();
-            if (document.getElementById('accountsTableBody')) fetchAccounts();
+            if (document.getElementById('accountsGrid')) fetchAccounts();
             Swal.fire({ icon: 'success', title: 'تم', text: 'تم إضافة حساب المندوب', toast: true, position: 'top-end', showConfirmButton: false, timer: 2200 });
         } catch (err) {
             showErr(err.message || 'فشل إضافة حساب المندوب');
         }
         btn.disabled = false;
-        btn.innerHTML = 'حفظ';
+        btn.textContent = wasEdit ? 'تحديث البيانات' : 'إنشاء الحساب';
     }
 
     (function setupBulkRepSuggest() {
@@ -7913,16 +7940,16 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
     // GPS المناديب (للمدير فقط): زر تشغيل/إيقاف لكل مندوب
     function gpsCell(u) {
-        if (u.role !== 'rep') return '<span class="text-muted">—</span>';
+        if (u.role !== 'rep') return '';
         var on = u.tracking_enabled !== false;
-        return '<button type="button" class="acc-gps-sw ' + (on ? 'on' : 'off') + '" role="switch" aria-checked="' + on + '" onclick="setRepGps(\'' + u.id + '\', ' + (!on) + ')" title="' + (on ? 'إيقاف GPS لهذا المندوب' : 'تشغيل GPS لهذا المندوب') + '"><span class="acc-gps-knob"></span><span class="acc-gps-txt">' + (on ? 'ON' : 'OFF') + '</span></button>' + gpsWarn(u, on);
+        return '<button type="button" class="qa-act ' + (on ? 'gps-on' : '') + '" onclick="setRepGps(\'' + u.id + '\', ' + (!on) + ')" title="' + (on ? 'GPS مفعّل لهذا المندوب — اضغط للإيقاف' : 'GPS موقوف — اضغط للتشغيل') + '"><i class="fas fa-compass"></i> ' + (on ? 'GPS مفعّل' : 'تفعيل GPS') + '</button>' + gpsWarn(u, on);
     }
     // شارة حمراء: صلاحيته ON لكن GPS مغلق/الإذن مسحوب على جهازه (آخر إشارة خلال 10 دقائق)
     function gpsWarn(u, on) {
         if (!on || (u.gps_state !== 'off' && u.gps_state !== 'noperm')) return '';
         var t = u.last_seen ? new Date(u.last_seen).getTime() : 0;
         if (!t || Date.now() - t > 10 * 60000) return '';
-        return '<div class="acc-gps-warn">' + (u.gps_state === 'noperm' ? 'الإذن مسحوب' : 'مغلق بالجهاز') + '</div>';
+        return '<div class="qa-warn">' + (u.gps_state === 'noperm' ? 'الإذن مسحوب' : 'مغلق بالجهاز') + '</div>';
     }
     async function setRepGps(id, enabled) {
         try {
@@ -7930,76 +7957,73 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             fetchAccounts();
         } catch (e) { Swal.fire({ icon: 'error', title: 'تعذّر تغيير إعداد GPS', text: String(e && e.message || e).slice(0, 160) }); }
     }
-    async function fetchAccounts() {        var tbody = document.getElementById('accountsTableBody');
-        tbody.innerHTML = '<tr><td colspan="7" class="accounts-empty">جاري التحميل...</td></tr>';
+    var _accUsers = [], _accRoleTab = 'all';
+    var ACC_TABS = [['all', 'الكل', null], ['admins', 'مدراء', ['admin', 'manager']], ['supervisor', 'مشرفين', ['supervisor']], ['user', 'مستخدمين', ['user']], ['rep', 'مناديب', ['rep']], ['follower', 'متابعة', ['follower']], ['sender', 'راسلين', ['sender']]];
+    var ACC_ROLE_COLOR = { admin: '#d97706', manager: '#d97706', supervisor: '#0891b2', user: '#64748b', rep: '#2563eb', follower: '#059669', sender: '#9333ea' };
+    function renderAccountTabs() {
+        document.getElementById('accRoleTabs').innerHTML = ACC_TABS.map(function(t) {
+            return '<button type="button" class="qa-tab' + (_accRoleTab === t[0] ? ' active' : '') + '" data-acc-tab="' + t[0] + '">' + t[1] + '</button>';
+        }).join('');
+    }
+    function renderAccounts() {
+        var grid = document.getElementById('accountsGrid');
+        var q = (document.getElementById('accSearch').value || '').trim().toLowerCase();
+        var tab = ACC_TABS.filter(function(t) { return t[0] === _accRoleTab; })[0];
+        var list = _accUsers.filter(function(u) { return !tab || !tab[2] || tab[2].indexOf(u.role) >= 0; })
+            .filter(function(u) { return !q || (u.username || '').toLowerCase().indexOf(q) >= 0 || (u.phone || '').indexOf(q) >= 0; });
+        document.getElementById('accCount').textContent = list.length;
+        renderAccountTabs();
+        if (!list.length) { grid.innerHTML = '<div class="qa-empty">' + (_accUsers.length ? 'لا توجد نتائج مطابقة' : 'لا توجد حسابات بعد') + '</div>'; return; }
+        var showGps = isFullAdmin();
+        grid.innerHTML = list.map(function(u) {
+            var uid = u.id, approved = u.approved;
+            var manageable = canManageAccount(u);
+            var isSelf = currentUser && u.id === currentUser.id;
+            var d = u.created_at ? new Date(u.created_at).toLocaleDateString('en-GB') : '';
+            var acts;
+            if (!manageable) {
+                acts = '<span class="qa-note">' + (u.role === 'admin' ? 'غير قابل للتعديل' : isSelf ? 'حسابك' : 'للعرض فقط') + '</span>';
+            } else {
+                acts = (showGps ? gpsCell(u) : '') +
+                    '<button type="button" class="qa-act ' + (approved ? 'bad' : 'ok') + '" data-action="' + (approved ? 'unapprove' : 'approve') + '" data-id="' + uid + '" title="' + (approved ? 'إيقاف الحساب' : 'تفعيل الحساب') + '"><i class="fas ' + (approved ? 'fa-user-slash' : 'fa-user-check') + '"></i> ' + (approved ? 'إيقاف' : 'تفعيل') + '</button>' +
+                    '<button type="button" class="qa-act" data-action="edit" data-id="' + uid + '" title="تعديل الحساب"><i class="fas fa-pen"></i> تعديل</button>' +
+                    (canDeleteAccounts() ? '<button type="button" class="qa-act bad" data-action="delete" data-id="' + uid + '" title="حذف الحساب نهائياً"><i class="fas fa-trash"></i></button>' : '');
+            }
+            return '<div class="qa-card' + (approved ? '' : ' off') + '"><div><div class="qa-top"><h4 class="qa-name">' + escapeHtml(u.username || '') + (isSelf ? ' <small>(أنت)</small>' : '') + '</h4><span class="qa-role" style="color:' + (ACC_ROLE_COLOR[u.role] || '#64748b') + '">' + (ROLE_NAMES[u.role] || escapeHtml(u.role || '')) + '</span></div>' +
+                '<div class="qa-meta"><span dir="ltr">' + escapeHtml(u.phone || '') + '</span><span aria-hidden="true">·</span><span>' + d + '</span></div></div><div class="qa-acts">' + acts + '</div></div>';
+        }).join('');
+    }
+    async function fetchAccounts() {
+        var grid = document.getElementById('accountsGrid');
+        if (!_accUsers.length) grid.innerHTML = '<div class="qa-empty">جاري تحميل الحسابات...</div>';
         try {
-            var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=id,username,phone,email,role,approved,tracking_enabled,created_at&order=created_at', { headers: SUPABASE_HEADERS });
+            var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=id,username,phone,email,role,approved,tracking_enabled,created_at&order=created_at.desc', { headers: SUPABASE_HEADERS });
             if (!res.ok) throw new Error('فشل تحميل الحسابات');
             var users = await res.json();
             if (currentUser && currentUser.role === 'supervisor') users = (users || []).filter(function(u) { return u.role === 'rep'; }); // المشرف يرى المناديب فقط
-            repAccountNames = Array.from(new Set((users || [])
+            _accUsers = users || [];
+            repAccountNames = Array.from(new Set(_accUsers
                 .filter(function(u) { return u && u.role === 'rep' && u.username && u.approved !== false; })
                 .map(function(u) { return normalize(u.username); })
                 .filter(function(n) { return !!n; }))).sort(function(a, b) { return a.localeCompare(b, 'ar'); });
             populateBulkRepsMenu();
-            if (!users || !users.length) {
-                tbody.innerHTML = '<tr><td colspan="7" class="accounts-empty">لا توجد حسابات بعد</td></tr>';
-                return;
-            }
-            var roleOrder = { admin: 0, manager: 1, supervisor: 2, user: 3, rep: 4, follower: 5, sender: 6 };
-            var groups = users.reduce(function(acc, u) {
-                var r = u.role || 'user';
-                if (!acc[r]) acc[r] = [];
-                acc[r].push(u);
-                return acc;
-            }, {});
-            var sortedRoles = Object.keys(groups).sort(function(a, b) {
-                return (roleOrder[a] !== undefined ? roleOrder[a] : 99) - (roleOrder[b] !== undefined ? roleOrder[b] : 99);
-            });
-            var roleNames = ROLE_NAMES;
-            var html = '';
-            var idx = 0;
-            var showPresence = isFullAdmin(); // عمود GPS للمدير فقط (الاتصال/الحضور محذوف)
-            var onlineNow = 0;
-            Array.prototype.forEach.call(document.querySelectorAll('.acc-presence-col'), function(th) { th.style.display = showPresence ? '' : 'none'; });
-            sortedRoles.forEach(function(role) {
-                var list = groups[role];
-                html += '<tr class="acc-group-row"><td colspan="' + (showPresence ? 7 : 6) + '">' + (roleNames[role] || role) + ' (' + list.length + ')</td></tr>';
-                list.forEach(function(u) {
-                    idx++;
-                    var approved = u.approved;
-                    var badge = approved ? '<span class="badge-approved">مفعل</span>' : '<span class="badge-pending">قيد الانتظار</span>';
-                    var uid = u.id;
-                    var isAdmin = u.role === 'admin';
-                    var manageable = canManageAccount(u);
-                    var approveBtn = approved
-                        ? '<button class="btn btn-sm btn-outline-warning rounded-pill" data-action="unapprove" data-id="' + uid + '" title="إلغاء التفعيل"><i class="fas fa-ban"></i></button>'
-                        : '<button class="btn btn-sm btn-outline-success rounded-pill" data-action="approve" data-id="' + uid + '" title="تفعيل"><i class="fas fa-check"></i></button>';
-                    html += '<tr>' +
-                        '<td>' + idx + '</td>' +
-                        '<td>' + escapeHtml(u.username || '') + '</td>' +
-                        '<td>' + escapeHtml(u.phone || '') + '</td>' +
-                        '<td>' + (roleNames[u.role] || escapeHtml(u.role || '')) + '</td>' +
-                        '<td>' + badge + '</td>' +
-                        (showPresence ? '<td>' + gpsCell(u) + '</td>' : '') +
-                        '<td style="white-space:nowrap">' +
-                        (!manageable ? '<span class="badge bg-secondary" style="font-size:0.65rem">' + (isAdmin ? 'غير قابل للتعديل' : (currentUser && u.id === currentUser.id) ? 'حسابك' : 'للعرض فقط') + '</span>' : approveBtn + ' ' +
-                        '<button class="btn btn-sm btn-outline-primary rounded-pill" data-action="edit" data-id="' + uid + '" title="تعديل"><i class="fas fa-edit"></i></button>' +
-                        (canDeleteAccounts() ? ' <button class="btn btn-sm btn-outline-danger rounded-pill" data-action="delete" data-id="' + uid + '" title="حذف"><i class="fas fa-trash"></i></button>' : '')) +
-                        '</td></tr>';
-                });
-            });
-            tbody.innerHTML = html;
+            renderAccounts();
             var ob = document.getElementById('onlineCountBadge');
             if (ob) ob.style.display = 'none';
         } catch (err) {
-            tbody.innerHTML = '<tr><td colspan="7" class="accounts-empty" style="color:#ef4444">خطأ: ' + escapeHtml(err.message) + '</td></tr>';
+            grid.innerHTML = '<div class="qa-empty" style="color:#ef4444">خطأ: ' + escapeHtml(err.message) + '</div>';
         }
     }
+    document.getElementById('accSearch').addEventListener('input', renderAccounts);
+    document.getElementById('accRoleTabs').addEventListener('click', function(e) {
+        var b = e.target.closest('[data-acc-tab]'); if (!b) return;
+        _accRoleTab = b.getAttribute('data-acc-tab'); renderAccounts();
+    });
 
     function showAccountModal(data) {
         _editAccountId = data ? data.id : null;
-        document.getElementById('accountModalTitle').textContent = data ? 'تعديل الحساب' : 'إضافة حساب جديد';
+        document.getElementById('accountModalTitle').innerHTML = data ? '<i class="fas fa-pen"></i> تعديل حساب: ' + escapeHtml(data.username || '') : '<i class="fas fa-user-plus"></i> إنشاء حساب جديد';
+        document.getElementById('accountSaveBtn').textContent = data ? 'تحديث البيانات' : 'إنشاء الحساب';
         document.getElementById('accUsername').value = data ? (data.username || '') : '';
         document.getElementById('accPhone').value = data ? (data.phone || '') : '';
         document.getElementById('accPassword').value = '';
@@ -8015,7 +8039,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         document.getElementById('accCanAdd').checked = data ? !!data.can_add : false;
         document.getElementById('accCanEdit').checked = data ? !!data.can_edit : false;
         document.getElementById('accCanDelete').checked = data ? !!data.can_delete : false;
-        document.getElementById('accountModalOverlay').classList.add('show');
+        var fp = document.getElementById('accFormPanel'); fp.style.display = 'block';
+        try { fp.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
         document.getElementById('accUsername').focus();
     }
 
@@ -8033,7 +8058,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
 
     function closeAccountModal() {
-        document.getElementById('accountModalOverlay').classList.remove('show');
+        document.getElementById('accFormPanel').style.display = 'none';
         _editAccountId = null;
     }
 
@@ -8065,7 +8090,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             Swal.fire({ icon: 'error', title: 'خطأ', text: err.message });
         }
         btn.disabled = false;
-        btn.innerHTML = 'حفظ';
+        btn.textContent = wasEdit ? 'تحديث البيانات' : 'إنشاء الحساب';
     }
 
     function deleteAccount(id) {
@@ -8192,12 +8217,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         if (restorePhone) restorePhone.addEventListener('keydown', function(e) { if (e.key === 'Enter') { var n = document.getElementById('restoreName'); if (n) n.focus(); } });
         var restoreName = document.getElementById('restoreName');
         if (restoreName) restoreName.addEventListener('keydown', function(e) { if (e.key === 'Enter') window.restoreAccount(); });
-        var accOverlay = document.getElementById('accountModalOverlay');
-        if (accOverlay) accOverlay.onclick = function(e) { if (e.target === this) closeAccountModal(); };
     })();
 
     // Event delegation for account action buttons
-    document.getElementById('accountsTableBody').addEventListener('click', function(e) {
+    document.getElementById('accountsGrid').addEventListener('click', function(e) {
         var btn = e.target.closest('[data-action]');
         if (!btn) return;
         var action = btn.getAttribute('data-action');
