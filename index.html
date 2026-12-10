@@ -8025,6 +8025,12 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         document.getElementById('accountModalTitle').innerHTML = data ? '<i class="fas fa-pen"></i> تعديل حساب: ' + escapeHtml(data.username || '') : '<i class="fas fa-user-plus"></i> إنشاء حساب جديد';
         document.getElementById('accountSaveBtn').textContent = data ? 'تحديث البيانات' : 'إنشاء الحساب';
         document.getElementById('accUsername').value = data ? (data.username || '') : '';
+        // اسم الحساب لا يغيّره إلا المدير العام / المدير (المشرف يعدّل بقية البيانات فقط؛ والخادم يرفض التغيير أيضًا)
+        var nameLocked = !!data && !isFullAdmin();
+        var unEl = document.getElementById('accUsername');
+        unEl.readOnly = nameLocked;
+        unEl.title = nameLocked ? 'تغيير اسم الحساب متاح للمدير فقط' : '';
+        unEl.style.opacity = nameLocked ? '.6' : '';
         document.getElementById('accPhone').value = data ? (data.phone || '') : '';
         document.getElementById('accPassword').value = '';
         document.getElementById('accApproved').checked = data ? !!data.approved : true;

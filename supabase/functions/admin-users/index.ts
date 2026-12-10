@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
   // يجلب صف الهدف من users (بالمعرّف) ويتحقق من الصلاحية عليه
   async function getTarget() {
     if (!UUID_RE.test(id)) return { err: json({ error: "معرّف غير صالح" }, 400) };
-    const { data: target } = await admin.from("users").select("id, auth_id, role").eq("id", id).maybeSingle();
+    const { data: target } = await admin.from("users").select("id, auth_id, role, username").eq("id", id).maybeSingle();
     if (!target) return { err: json({ error: "الحساب غير موجود" }, 404) };
     if (target.role === "admin") return { err: json({ error: "لا يمكن تعديل حساب المدير العام من هنا" }, 403) };
     if (target.id === me!.id) return { err: json({ error: "لا يمكنك تعديل حسابك من هنا" }, 403) };
@@ -105,6 +105,10 @@ Deno.serve(async (req) => {
     const t = await getTarget(); if (t.err) return t.err;
     const target = t.target!;
     if (!username) return json({ error: "الرجاء إدخال اسم المستخدم" }, 400);
+    // تغيير اسم الحساب للمدير العام والمدير فقط (المشرف يعدّل بقية البيانات دون الاسم)
+    if (callerRole === "supervisor" && username !== String(target.username ?? "").trim()) {
+      return json({ error: "تغيير اسم الحساب متاح للمدير فقط" }, 403);
+    }
     if (!PHONE_RE.test(phone)) return json({ error: "رقم الموبايل غير صالح" }, 400);
     if (!ALL_MANAGEABLE.includes(role)) return json({ error: "نوع الحساب غير صالح" }, 400);
     if (!canManage(role)) return json({ error: "لا تملك صلاحية تحويل الحساب إلى هذا النوع" }, 403);
