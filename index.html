@@ -26,6 +26,7 @@
             --primary: #3b82f6; --success: #10b981; --warning: #f59e0b;
             --danger: #ef4444; --info: #06b6d4; --text-color: #1e293b;
             --border: #e2e8f0; --card-bg: #ffffff; --bg-color: #f8fafc;
+            --blink-duration: 1.1s; --blink-timing: ease-in-out;
         }
 
 
@@ -82,6 +83,42 @@
             border-color: transparent; box-shadow: 0 6px 12px -4px rgba(37, 99, 235, 0.3);
         }
 
+        @keyframes statCardBlinkLight {
+            0%, 100% {
+                background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+                box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.42), 0 8px 18px -4px rgba(37, 99, 235, 0.5);
+                opacity: 1;
+            }
+            50% {
+                background: linear-gradient(135deg, #2563eb 0%, #3b82f6 100%);
+                box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.2), 0 2px 8px -2px rgba(37, 99, 235, 0.25);
+                opacity: 0.82;
+            }
+        }
+        @keyframes statCardBlinkDark {
+            0%, 100% {
+                background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+                box-shadow: 0 0 0 4px rgba(96, 165, 250, 0.48), 0 8px 20px -4px rgba(59, 130, 246, 0.55);
+                opacity: 1;
+            }
+            50% {
+                background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
+                box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.18), 0 2px 8px -2px rgba(15, 23, 42, 0.45);
+                opacity: 0.84;
+            }
+        }
+        .toolbar-stat-filter.active.stat-card-blink {
+            animation: statCardBlinkLight var(--blink-duration, 1.1s) var(--blink-timing, ease-in-out) infinite;
+        }
+        body[data-bs-theme="dark"] .toolbar-stat-filter.active.stat-card-blink {
+            animation-name: statCardBlinkDark;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .toolbar-stat-filter.active.stat-card-blink {
+                animation: none;
+                box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.38), 0 6px 16px -4px rgba(37, 99, 235, 0.38);
+            }
+        }
         .toolbar-stat-filter.active .toolbar-stat-label,
         .toolbar-stat-filter.active .toolbar-stat-value { color: #ffffff !important; }
         .toolbar-stat-filter.active .toolbar-stat-icon { color: #ffffff !important; background: rgba(255,255,255,0.2) !important; }
@@ -423,20 +460,22 @@
             box-shadow: 0 1px 4px rgba(0, 0, 0, 0.30);
         }
         #extraStatsToggle.extra-stats-hidden {
-            animation: extraStatsBlink 1.1s steps(1, end) infinite;
+            animation: extraStatsBlink var(--blink-duration, 1.1s) var(--blink-timing, ease-in-out) infinite;
         }
         @keyframes extraStatsBlink {
-            0%, 49% {
+            0%, 100% {
                 background-color: var(--es-toggle-on-bg);
                 border-color: var(--es-toggle-on-border);
                 color: var(--es-toggle-on-color);
                 box-shadow: 0 0 0 4px var(--es-toggle-ring), 0 1px 4px rgba(0, 0, 0, 0.12);
+                opacity: 1;
             }
-            50%, 100% {
+            50% {
                 background-color: var(--es-toggle-off-bg);
                 border-color: var(--es-toggle-off-border);
                 color: var(--es-toggle-off-color);
-                box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+                box-shadow: 0 0 0 1px rgba(148, 163, 184, 0.16), 0 1px 4px rgba(0, 0, 0, 0.08);
+                opacity: 0.84;
             }
         }
         @media (prefers-reduced-motion: reduce) {
@@ -487,16 +526,14 @@
         .changed-row { background-color: rgba(245, 158, 11, 0.05) !important; border-right: 5px solid var(--warning) !important; }
         
         @keyframes pulse-danger {
-            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
-            70% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+            0%, 100% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.34); opacity: 1; }
+            50% { box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.12); opacity: 0.84; }
         }
         @keyframes pulse-success {
-            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
-            70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+            0%, 100% { box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.34); opacity: 1; }
+            50% { box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.12); opacity: 0.84; }
         }
-        .btn-flash-error { animation: pulse-danger 1.5s infinite; border-width: 2px !important; }
+        .btn-flash-error { animation: pulse-danger var(--blink-duration, 1.1s) var(--blink-timing, ease-in-out) infinite; border-width: 2px !important; }
         /* #15: زر مسح الفلاتر — وميض قوي مثل زر طي القائمة عند وجود فلاتر */
         #clearFiltersBtn.btn-flash-error {
             --es-toggle-on-bg: #ef4444;
@@ -506,7 +543,7 @@
             --es-toggle-off-border: #ef4444;
             --es-toggle-off-color: #ef4444;
             --es-toggle-ring: rgba(239, 68, 68, 0.28);
-            animation: extraStatsBlink 1.1s steps(1, end) infinite;
+            animation: extraStatsBlink var(--blink-duration, 1.1s) var(--blink-timing, ease-in-out) infinite;
             border-width: 2px !important;
         }
         body[data-bs-theme="dark"] #clearFiltersBtn.btn-flash-error {
@@ -528,7 +565,7 @@
         .btn-outline-purple:hover,.btn-outline-purple.active { color: #fff; background: #7c3aed; border-color: #7c3aed; }
         .btn-purple { color: #fff; background: #7c3aed; border-color: #7c3aed; }
         .text-purple { color: #7c3aed !important; }
-        .btn-flash-success { animation: pulse-success 1.5s infinite; border-width: 2px !important; }
+        .btn-flash-success { animation: pulse-success var(--blink-duration, 1.1s) var(--blink-timing, ease-in-out) infinite; border-width: 2px !important; }
         .btn-flash-save { background: #7c3aed !important; border-color: #7c3aed !important; color: #fff !important; }
         .btn-flash-alert { background: #f59e0b !important; border-color: #f59e0b !important; color: #fff !important; }
         @keyframes pulse-purple {
@@ -1673,29 +1710,28 @@
 .data-table th.col-rn{background:#1e293b;color:#cbd5e1}
 :root[data-theme="dark"] .data-table th,body[data-bs-theme="dark"] .data-table th{background:#0f172a;color:#e2e8f0;border-bottom-color:#334155}
 :root[data-theme="dark"] .data-table th.col-rn,body[data-bs-theme="dark"] .data-table th.col-rn{background:#1e293b;color:#94a3b8}
-/* وميض رأس العمود عند تفعيل فلتر — الوضع العادي */
+/* وميض رأس العمود عند تفعيل فلتر — موحّد مع باقي وظائف الوميض */
 @keyframes colFilterFlashLight{
-  0%,100%{background-color:#334155;box-shadow:0 2px 4px -1px rgba(0,0,0,.15),inset 0 -3px 0 rgba(96,165,250,.6)}
-  50%{background-color:#2563eb;box-shadow:0 2px 4px -1px rgba(0,0,0,.15),inset 0 -3px 0 #93c5fd}
+  0%,100%{background-color:#dbeafe;color:#1e40af;box-shadow:inset 0 -3px 0 #2563eb}
+  50%{background-color:#f8fafc;color:#475569;box-shadow:inset 0 -2px 0 rgba(37,99,235,.28)}
 }
-/* وميض رأس العمود عند تفعيل فلتر — الوضع الداكن */
 @keyframes colFilterFlashDark{
-  0%,100%{background-color:#0f172a;box-shadow:0 4px 6px -1px rgba(0,0,0,.3),inset 0 -3px 0 rgba(96,165,250,.5)}
-  50%{background-color:#1d4ed8;box-shadow:0 4px 6px -1px rgba(0,0,0,.3),inset 0 -3px 0 #93c5fd}
+  0%,100%{background-color:#1e3a8a;color:#f8fafc;box-shadow:0 4px 6px -1px rgba(0,0,0,.3),inset 0 -3px 0 #60a5fa}
+  50%{background-color:#0f172a;color:#cbd5e1;box-shadow:0 4px 6px -1px rgba(0,0,0,.3),inset 0 -2px 0 rgba(96,165,250,.28)}
 }
 .data-table th.col-std.col-filtered,
-.data-table th.col-std.col-sbfilter{animation:colFilterFlashLight 1.2s ease-in-out infinite}
+.data-table th.col-std.col-sbfilter{animation:colFilterFlashLight var(--blink-duration,1.1s) var(--blink-timing,ease-in-out) infinite}
 :root[data-theme="dark"] .data-table th.col-std.col-filtered,
 body[data-bs-theme="dark"] .data-table th.col-std.col-filtered,
 :root[data-theme="dark"] .data-table th.col-std.col-sbfilter,
 body[data-bs-theme="dark"] .data-table th.col-std.col-sbfilter{animation-name:colFilterFlashDark}
 @media (prefers-reduced-motion: reduce){
   .data-table th.col-std.col-filtered,
-  .data-table th.col-std.col-sbfilter{animation:none!important;background-color:#2563eb!important;box-shadow:inset 0 -3px 0 #93c5fd!important}
+  .data-table th.col-std.col-sbfilter{animation:none!important;background-color:#dbeafe!important;color:#1e40af!important;box-shadow:inset 0 -3px 0 #2563eb!important}
   :root[data-theme="dark"] .data-table th.col-std.col-filtered,
   body[data-bs-theme="dark"] .data-table th.col-std.col-filtered,
   :root[data-theme="dark"] .data-table th.col-std.col-sbfilter,
-  body[data-bs-theme="dark"] .data-table th.col-std.col-sbfilter{background-color:#1d4ed8!important;box-shadow:inset 0 -3px 0 #93c5fd!important}
+  body[data-bs-theme="dark"] .data-table th.col-std.col-sbfilter{background-color:#1e3a8a!important;color:#f8fafc!important;box-shadow:inset 0 -3px 0 #93c5fd!important}
 }
 /* وميض موحّد لأزرار الطي عند إخفاء المحتوى: نفس وميض وألوان زر البطاقات الإضافية */
 .sidebar-toggle-btn{
@@ -1714,7 +1750,7 @@ body[data-bs-theme="dark"] .sidebar-toggle-btn{
   --es-toggle-off-color: #60a5fa;
   --es-toggle-ring: rgba(96,165,250,.4);
 }
-.sender-filter-sidebar.collapsed .sidebar-toggle-btn{animation:extraStatsBlink 1.1s steps(1,end) infinite}
+.sender-filter-sidebar.collapsed .sidebar-toggle-btn{animation:extraStatsBlink var(--blink-duration,1.1s) var(--blink-timing,ease-in-out) infinite}
 @media (prefers-reduced-motion: reduce){
   .sender-filter-sidebar.collapsed .sidebar-toggle-btn{
     animation:none!important;
@@ -2583,7 +2619,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     function sbGet(c){ return c==='sender'?activeSenderFilter:c==='rep'?activeRepFilter:c==='status'?activeStatusFilter:c==='closing'?activeClosingFilter:(activeSidebarFilters[c]||[]); }
     function sbSet(c,a){ if(c==='sender')activeSenderFilter=a; else if(c==='rep')activeRepFilter=a; else if(c==='status')activeStatusFilter=a; else if(c==='closing')activeClosingFilter=a; else if(a.length)activeSidebarFilters[c]=a; else delete activeSidebarFilters[c]; }
     function sbExtraActive(){ return Object.keys(activeSidebarFilters).length>0; }
-    let activeStatsFilter = "visible"; let activeColumnFilters = {};
+    let activeStatsFilter = "visible"; let _statUserSelected = false; let activeColumnFilters = {};
     let sidebarTab = "sender"; let currentTablePage = 1; const ROWS_PER_PAGE = 150;
     let quickAssignRepName = "";
     let errorCache = new Map();
@@ -3497,7 +3533,9 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         document.getElementById('shippingAmountSum').innerText = shippingTotal.toLocaleString();
         var filters = document.querySelectorAll('.toolbar-stat-filter');
         for (var i = 0; i < filters.length; i++) {
-            filters[i].classList.toggle('active', filters[i].dataset.statFilter === activeStatsFilter);
+            var isSelected = filters[i].dataset.statFilter === activeStatsFilter;
+            filters[i].classList.toggle('active', isSelected);
+            filters[i].classList.toggle('stat-card-blink', isSelected && _statUserSelected);
         }
     }
 
@@ -7160,7 +7198,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     document.getElementById('clearFiltersBtn').onclick = () => {
         document.getElementById('globalSearchInput').value = "";
         activeSenderFilter = []; activeRepFilter = []; activeStatusFilter = []; activeClosingFilter = []; activeSidebarFilters = {};
-        activeStatsFilter = "visible"; activeColumnFilters = {};
+        activeStatsFilter = "visible"; _statUserSelected = false; activeColumnFilters = {};
         applyFilters(); refreshSidebar();
         document.querySelectorAll('th[data-col]').forEach(function(th) {
             th.classList.remove('col-filtered');
@@ -7203,7 +7241,14 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 }
             });
         }
-        activeStatsFilter = (b.dataset.statFilter !== 'total' && b.dataset.statFilter !== 'visible' && b.dataset.statFilter === activeStatsFilter && _statFlashCol[activeStatsFilter]) ? 'visible' : b.dataset.statFilter; 
+        var toggledOff = (b.dataset.statFilter !== 'total' && b.dataset.statFilter !== 'visible' && b.dataset.statFilter === activeStatsFilter && _statUserSelected);
+        if (toggledOff) {
+            activeStatsFilter = 'visible';
+            _statUserSelected = false;
+        } else {
+            activeStatsFilter = b.dataset.statFilter;
+            _statUserSelected = true;
+        }
         applyFilters(); 
         if (b.dataset.statFilter === 'total') refreshSidebar();
     });
