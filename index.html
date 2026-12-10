@@ -2404,25 +2404,22 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 </div>
             </div>
             
-            <div class="d-flex gap-2 align-items-center flex-grow-1 justify-content-end">
+            <div class="d-flex gap-2 align-items-center flex-grow-1 justify-content-end flex-wrap">
                 <!-- Assign Representative Group -->
                 <div class="bulk-rep-wrap">
                     <div class="input-group input-group-sm rounded-pill overflow-hidden shadow-sm">
                         <span class="input-group-text border-0 bg-light"><i class="fas fa-user-tag text-primary"></i></span>
                         <input type="text" id="bulkRepInput" class="form-control border-0 bg-light" placeholder="تعيين لمندوب..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="bulkRepSuggest">
-                        <button class="btn btn-primary px-3 border-0" onclick="bulkAssignRep()">
-                            تأكيد
-                        </button>
                     </div>
                     <div id="bulkRepSuggest" class="bulk-rep-suggest" style="display:none" role="listbox" aria-label="اقتراحات المندوبين"></div>
                     <datalist id="bulkRepsList"></datalist>
                 </div>
 
-                <!-- Update Status Group -->
+                <!-- Update Status Group (يُحفظ الاختيار ويُنفّذ عند الضغط على زر تنفيذ فقط) -->
                 <div class="bulk-status-wrap">
-                    <button class="btn btn-sm btn-outline-primary rounded-pill px-3 dropdown-toggle shadow-sm d-flex align-items-center gap-2" type="button" onclick="toggleBulkStatusMenu(event)">
+                    <button id="bulkStatusBtn" class="btn btn-sm btn-outline-primary rounded-pill px-3 dropdown-toggle shadow-sm d-flex align-items-center gap-2" type="button" onclick="toggleBulkStatusMenu(event)">
                         <i class="fas fa-sync-alt"></i>
-                        <span>تحديث الحالة</span>
+                        <span id="bulkStatusBtnLabel">تحديث الحالة</span>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4" id="bulkStatusMenu" style="max-height: 250px; overflow-y: auto;">
                         <!-- Populated dynamically -->
@@ -2430,15 +2427,24 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 </div>
 
                 <!-- Set Column Value Group -->
-                <div class="input-group input-group-sm rounded-pill overflow-hidden shadow-sm" style="max-width: 320px;">
+                <div class="input-group input-group-sm rounded-pill overflow-hidden shadow-sm" style="max-width: 245px;">
                     <select id="bulkColumnSelect" class="form-select border-0 bg-light" style="max-width: 110px; font-size: 0.78rem;">
                         <!-- Populated dynamically -->
                     </select>
                     <input type="text" id="bulkColumnValueInput" class="form-control border-0 bg-light" placeholder="القيمة..." style="font-size: 0.78rem;">
-                    <button class="btn btn-primary px-3 border-0" onclick="bulkSetColumnValue()">
-                        تنفيذ
-                    </button>
                 </div>
+
+                <!-- Unified Execute Button -->
+                <button id="bulkExecuteBtn" type="button" class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm fw-bold d-flex align-items-center gap-1" onclick="executeBulkBarActions()">
+                    <i class="fas fa-check"></i>
+                    <span>تنفيذ</span>
+                </button>
+
+                <!-- Immediate Font / Cell Color Picker -->
+                <button id="bulkColorBtn" type="button" class="btn btn-sm btn-outline-primary rounded-pill px-3 shadow-sm d-flex align-items-center gap-1" onclick="ccOpenPopFromBulk(this)" title="تلوين الخط / الخلية">
+                    <i class="fas fa-palette"></i>
+                    <span>تلوين الخط / الخلية</span>
+                </button>
 
                 <!-- Archive / Unarchive -->
                 <button class="btn btn-sm btn-secondary rounded-circle shadow-sm" onclick="bulkArchiveSelected()" id="bulkArchiveBtn" title="أرشفة الشحنات المختارة" style="width: 32px; height: 32px; padding: 0;">
@@ -4168,8 +4174,35 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         });
     }
 
+    var _pendingBulkStatus = '';
+
+    function setBulkPendingStatusUi(status) {
+        _pendingBulkStatus = status || '';
+        var btn = document.getElementById('bulkStatusBtn');
+        var lbl = document.getElementById('bulkStatusBtnLabel');
+        if (lbl) lbl.innerText = _pendingBulkStatus ? ('الحالة: ' + _pendingBulkStatus) : 'تحديث الحالة';
+        if (btn) {
+            btn.classList.toggle('btn-primary', !!_pendingBulkStatus);
+            btn.classList.toggle('text-white', !!_pendingBulkStatus);
+            btn.classList.toggle('btn-outline-primary', !_pendingBulkStatus);
+        }
+        populateBulkStatusMenu();
+    }
+
+    function resetBulkBarPendingInputs() {
+        setBulkPendingStatusUi('');
+        var repEl = document.getElementById('bulkRepInput');
+        if (repEl) repEl.value = '';
+        var colSel = document.getElementById('bulkColumnSelect');
+        if (colSel) colSel.value = '';
+        var colValEl = document.getElementById('bulkColumnValueInput');
+        if (colValEl) colValEl.value = '';
+    }
+
     function clearSelection() {
         selectedIds.clear();
+        resetBulkBarPendingInputs();
+        if (typeof ccClosePop === 'function') ccClosePop();
         updateBulkBar();
         updateArchiveBtnState();
         document.querySelectorAll('#tableBody tr[data-id].bg-primary-subtle').forEach(function(tr) {
@@ -4212,6 +4245,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             updateArchiveBtnState();
         } else {
             bar.style.display = 'none';
+            if (typeof ccClosePop === 'function') ccClosePop();
         }
     }
 
@@ -4225,7 +4259,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     document.addEventListener('click', function(ev) {
         if (!document.body.classList.contains('sel-lock')) return;
         var tg = ev.target; if (!tg || !tg.closest) return;
-        if (tg.closest('#bulkActionBar, #bulkRepSuggest, #addRepModalOverlay, .account-modal-overlay, .swal2-container, .row-checkbox, #selectAllCheckbox')) return;
+        if (tg.closest('#bulkActionBar, #bulkRepSuggest, #ccPop, #addRepModalOverlay, .account-modal-overlay, .swal2-container, .row-checkbox, #selectAllCheckbox')) return;
         if (!tg.closest('button, a, .tab-btn, [role="button"], select, summary, .toolbar-stat-card, label')) return;
         ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
         var bar = document.getElementById('bulkActionBar');
@@ -4233,6 +4267,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         Swal.fire({ toast: true, position: 'top', icon: 'info', title: 'ألغِ تحديد الشحنات أولاً (إلغاء الكل) للانتقال أو استخدام أزرار أخرى', showConfirmButton: false, timer: 2200 });
     }, true);
     document.addEventListener('keydown', function(ev) {
+        if (ev.key === 'Escape' && document.getElementById('ccPop')) { ccClosePop(); ev.stopPropagation(); return; }
         if (ev.key === 'Escape' && document.body.classList.contains('sel-lock') &&
             !document.querySelector('.swal2-container') && !document.querySelector('.account-modal-overlay.show')) clearSelection();
     });
@@ -4246,12 +4281,23 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         document.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
     });
 
+    function selectBulkPendingStatus(status) {
+        setBulkPendingStatusUi(status);
+        var menu = document.getElementById('bulkStatusMenu');
+        if (menu) menu.classList.remove('show');
+    }
+
     function populateBulkStatusMenu() {
         const menu = document.getElementById('bulkStatusMenu');
+        if (!menu) return;
         const statuses = ["قيد التوصيل", "تم", "تعديل سعر", "شحن", "مؤجل", "الغاء"];
         let html = '';
+        if (_pendingBulkStatus) {
+            html += `<li><button type="button" class="dropdown-item text-end text-muted" onclick="selectBulkPendingStatus('')">-- مسح اختيار الحالة --</button></li>`;
+        }
         statuses.forEach(s => {
-            html += `<li><button class="dropdown-item text-end" onclick="bulkAssignStatus('${s}')">${s}</button></li>`;
+            var activeCls = _pendingBulkStatus === s ? ' active' : '';
+            html += `<li><button type="button" class="dropdown-item text-end${activeCls}" onclick="selectBulkPendingStatus('${s}')">${s}</button></li>`;
         });
         menu.innerHTML = html;
     }
@@ -4442,84 +4488,126 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         }).join('');
     }
 
-    async function bulkAssignRep() {
-        const input = document.getElementById('bulkRepInput');
-        const rep = normalize(input.value);
-        if (!rep) return Swal.fire('تنبيه', 'برجاء كتابة اسم المندوب', 'warning');
-        
-        let count = 0;
-        await _bulkWithProgress(Array.from(selectedIds), id => {
-            errorCache.delete(parseInt(id));
-            const r = fullDataset.find(x => x._id == id);
-            if (r && normalize(r.rep) !== rep) {
-                const oldVal = r.rep;
-                actionHistory.push({ id: parseInt(id), col: 'rep', oldVal, newVal: rep, time: new Date() });
-                
-                if (!modifiedCells.has(id + '_rep')) modifiedCells.set(id + '_rep', oldVal);
-                else if (normalize(rep) === normalize(modifiedCells.get(id + '_rep'))) modifiedCells.delete(id + '_rep');
-
-                r.rep = rep;
-                patchServerRow(r, 'rep', rep);
-                _trackEmployeeEvent(r, ['rep']);
-                count++;
-            }
-        }, 'جاري تعيين المندوب "' + rep + '"...');
-        
-        if (count > 0) {
-            Swal.fire({ icon: 'success', title: `تم تعيين المندوب "${rep}" لـ ${count} شحنة`, toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
-            input.value = '';
-            updateChangesBadge();
-            applyFilters();
-            refreshSidebar();
-            clearSelection();
-        }
+    function _applyRepToRow(r, id, rep) {
+        if (!r || normalize(r.rep) === rep) return false;
+        const oldVal = r.rep;
+        actionHistory.push({ id: parseInt(id), col: 'rep', oldVal, newVal: rep, time: new Date() });
+        if (!modifiedCells.has(id + '_rep')) modifiedCells.set(id + '_rep', oldVal);
+        else if (normalize(rep) === normalize(modifiedCells.get(id + '_rep'))) modifiedCells.delete(id + '_rep');
+        r.rep = rep;
+        patchServerRow(r, 'rep', rep);
+        _trackEmployeeEvent(r, ['rep']);
+        return true;
     }
 
-    async function bulkSetColumnValue() {
+    function _applyStatusToRow(r, id, status, priceVal) {
+        if (!r || normalize(r.status) === status) return false;
+        const oldVal = r.status;
+        actionHistory.push({ id: parseInt(id), col: 'status', oldVal, newVal: status, time: new Date() });
+        if (!modifiedCells.has(id + '_status')) modifiedCells.set(id + '_status', oldVal);
+        else if (normalize(status) === normalize(modifiedCells.get(id + '_status'))) modifiedCells.delete(id + '_status');
+        r.status = status;
+        patchServerRow(r, 'status', status);
+        var touchedCols = ['status'];
+
+        if (status === 'قيد التوصيل') {
+            if (r.statusReason) {
+                actionHistory.push({ id: parseInt(id), col: 'statusReason', oldVal: r.statusReason, newVal: '', time: new Date() });
+                if (!modifiedCells.has(id + '_statusReason')) modifiedCells.set(id + '_statusReason', r.statusReason);
+                else if (!modifiedCells.get(id + '_statusReason')) modifiedCells.delete(id + '_statusReason');
+                r.statusReason = '';
+                touchedCols.push('statusReason');
+            }
+            if (r.paid) {
+                actionHistory.push({ id: parseInt(id), col: 'paid', oldVal: r.paid, newVal: '', time: new Date() });
+                if (!modifiedCells.has(id + '_paid')) modifiedCells.set(id + '_paid', r.paid);
+                else if (!modifiedCells.get(id + '_paid')) modifiedCells.delete(id + '_paid');
+                r.paid = '';
+                patchServerRow(r, 'paid', '');
+                touchedCols.push('paid');
+            }
+        } else if (status === 'تم') {
+            if (r.amount && r.amount !== r.paid) {
+                actionHistory.push({ id: parseInt(id), col: 'paid', oldVal: r.paid, newVal: r.amount, time: new Date() });
+                if (!modifiedCells.has(id + '_paid')) modifiedCells.set(id + '_paid', r.paid);
+                else if (r.amount === modifiedCells.get(id + '_paid')) modifiedCells.delete(id + '_paid');
+                r.paid = r.amount;
+                patchServerRow(r, 'paid', r.amount);
+                touchedCols.push('paid');
+            }
+        } else if (status === 'شحن' || status === 'تعديل سعر') {
+            if (String(r.paid) !== String(priceVal)) {
+                actionHistory.push({ id: parseInt(id), col: 'paid', oldVal: r.paid, newVal: priceVal, time: new Date() });
+                if (!modifiedCells.has(id + '_paid')) modifiedCells.set(id + '_paid', r.paid);
+                else if (String(priceVal) === String(modifiedCells.get(id + '_paid'))) modifiedCells.delete(id + '_paid');
+                r.paid = priceVal;
+                patchServerRow(r, 'paid', priceVal);
+                touchedCols.push('paid');
+            }
+        } else if (status === 'مؤجل' || status === 'الغاء') {
+            if (r.statusReason) {
+                actionHistory.push({ id: parseInt(id), col: 'statusReason', oldVal: r.statusReason, newVal: '', time: new Date() });
+                if (!modifiedCells.has(id + '_statusReason')) modifiedCells.set(id + '_statusReason', r.statusReason);
+                else if (!modifiedCells.get(id + '_statusReason')) modifiedCells.delete(id + '_statusReason');
+                r.statusReason = '';
+                patchServerRow(r, 'statusReason', '');
+                touchedCols.push('statusReason');
+            }
+            if (r.paid) {
+                actionHistory.push({ id: parseInt(id), col: 'paid', oldVal: r.paid, newVal: '', time: new Date() });
+                if (!modifiedCells.has(id + '_paid')) modifiedCells.set(id + '_paid', r.paid);
+                else if (!modifiedCells.get(id + '_paid')) modifiedCells.delete(id + '_paid');
+                r.paid = '';
+                patchServerRow(r, 'paid', '');
+                touchedCols.push('paid');
+            }
+        }
+
+        computeNetForRow(r);
+        patchServerRow(r, 'net', r.net);
+        _trackEmployeeEvent(r, touchedCols);
+        return true;
+    }
+
+    function _applyColValToRow(r, id, col, newVal) {
+        if (!r || String(r[col] || '') === String(newVal)) return false;
+        const oldVal = r[col];
+        actionHistory.push({ id: parseInt(id), col: col, oldVal, newVal, time: new Date() });
+        if (!modifiedCells.has(id + '_' + col)) modifiedCells.set(id + '_' + col, oldVal);
+        else if (String(newVal) === String(modifiedCells.get(id + '_' + col))) modifiedCells.delete(id + '_' + col);
+        r[col] = newVal;
+        patchServerRow(r, col, newVal);
+        _trackEmployeeEvent(r, [col]);
+        if (col === 'amount' || col === 'shipping') {
+            computeNetForRow(r);
+            patchServerRow(r, 'net', r.net);
+        }
+        return true;
+    }
+
+    async function executeBulkBarActions() {
+        const repInput = document.getElementById('bulkRepInput');
         const colSelect = document.getElementById('bulkColumnSelect');
         const valueInput = document.getElementById('bulkColumnValueInput');
-        const col = colSelect.value;
-        const newVal = valueInput.value;
-        if (!col) return Swal.fire('تنبيه', 'برجاء اختيار العمود أولاً', 'warning');
-        if (col === 'status') return Swal.fire('تنبيه', 'لاستخدام تحديث الحالة، يرجى استخدام قائمة "تحديث الحالة" الموجودة في الشريط', 'warning');
-        if (!newVal && newVal !== '0') return Swal.fire('تنبيه', 'برجاء كتابة القيمة المطلوبة', 'warning');
+        const rep = normalize(repInput ? repInput.value : '');
+        const status = _pendingBulkStatus || '';
+        const col = colSelect ? colSelect.value : '';
+        const newVal = valueInput ? valueInput.value : '';
+        const hasColVal = (newVal !== '' || newVal === '0');
 
-        let count = 0;
-        await _bulkWithProgress(Array.from(selectedIds), id => {
-            errorCache.delete(parseInt(id));
-            const r = fullDataset.find(x => x._id == id);
-            if (r && String(r[col] || '') !== String(newVal)) {
-                const oldVal = r[col];
-                actionHistory.push({ id: parseInt(id), col: col, oldVal, newVal, time: new Date() });
-
-                if (!modifiedCells.has(id + '_' + col)) modifiedCells.set(id + '_' + col, oldVal);
-                else if (String(newVal) === String(modifiedCells.get(id + '_' + col))) modifiedCells.delete(id + '_' + col);
-
-                r[col] = newVal;
-                patchServerRow(r, col, newVal);
-                _trackEmployeeEvent(r, [col]);
-                if (col === 'amount' || col === 'shipping') {
-                    computeNetForRow(r);
-                    patchServerRow(r, 'net', r.net);
-                }
-                count++;
-            }
-        }, 'جاري تحديث عمود "' + (colDisplay[col] || col) + '"...');
-
-        if (count > 0) {
-            Swal.fire({ icon: 'success', title: `تم تحديث عمود "${colDisplay[col] || col}" إلى "${newVal}" لـ ${count} شحنة`, toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
-            valueInput.value = '';
-            updateChangesBadge();
-            applyFilters();
-            renderTable();
-            refreshSidebar();
-            clearSelection();
-        } else {
-            Swal.fire({ icon: 'info', title: 'لا توجد تغييرات', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+        if (!rep && !status && !col && !hasColVal) {
+            return Swal.fire('تنبيه', 'يرجى كتابة اسم المندوب أو اختيار الحالة أو تحديد العمود والقيمة أولاً', 'warning');
         }
-    }
+        if (col === 'status') {
+            return Swal.fire('تنبيه', 'لاستخدام تحديث الحالة، يرجى اختيارها من قائمة "تحديث الحالة" الموجودة في الشريط', 'warning');
+        }
+        if (col && !hasColVal) {
+            return Swal.fire('تنبيه', 'برجاء كتابة القيمة المطلوبة للعمود المختار', 'warning');
+        }
+        if (!col && hasColVal) {
+            return Swal.fire('تنبيه', 'برجاء اختيار العمود أولاً', 'warning');
+        }
 
-    async function bulkAssignStatus(status) {
         let priceVal = null;
         if (status === 'شحن' || status === 'تعديل سعر') {
             const result = await Swal.fire({
@@ -4535,89 +4623,41 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             if (!result.isConfirmed) return;
             priceVal = result.value;
         }
-        let count = 0;
-        const _stepStatus = (id) => {
+
+        const opsDesc = [];
+        if (rep) opsDesc.push('تعيين المندوب "' + rep + '"');
+        if (status) opsDesc.push('تحديث الحالة إلى "' + status + '"');
+        if (col) opsDesc.push('تحديث "' + (colDisplay[col] || col) + '"');
+
+        let updatedRows = 0;
+        await _bulkWithProgress(Array.from(selectedIds), id => {
             errorCache.delete(parseInt(id));
             const r = fullDataset.find(x => x._id == id);
-            if (r && normalize(r.status) !== status) {
-                const oldVal = r.status;
-                actionHistory.push({ id: parseInt(id), col: 'status', oldVal, newVal: status, time: new Date() });
-                
-                if (!modifiedCells.has(id + '_status')) modifiedCells.set(id + '_status', oldVal);
-                else if (normalize(status) === normalize(modifiedCells.get(id + '_status'))) modifiedCells.delete(id + '_status');
+            if (!r) return;
+            let rowChanged = false;
+            if (rep && _applyRepToRow(r, id, rep)) rowChanged = true;
+            if (status && _applyStatusToRow(r, id, status, priceVal)) rowChanged = true;
+            if (col && _applyColValToRow(r, id, col, newVal)) rowChanged = true;
+            if (rowChanged) updatedRows++;
+        }, 'جاري تنفيذ ' + opsDesc.join(' و ') + '...');
 
-                r.status = status;
-                patchServerRow(r, 'status', status);
-                var touchedCols = ['status'];
-
-                if (status === 'قيد التوصيل') {
-                    if (r.statusReason) {
-                        actionHistory.push({ id: parseInt(id), col: 'statusReason', oldVal: r.statusReason, newVal: '', time: new Date() });
-                        if (!modifiedCells.has(id + '_statusReason')) modifiedCells.set(id + '_statusReason', r.statusReason);
-                        else if (!modifiedCells.get(id + '_statusReason')) modifiedCells.delete(id + '_statusReason');
-                        r.statusReason = '';
-                        touchedCols.push('statusReason');
-                    }
-                    if (r.paid) {
-                        actionHistory.push({ id: parseInt(id), col: 'paid', oldVal: r.paid, newVal: '', time: new Date() });
-                        if (!modifiedCells.has(id + '_paid')) modifiedCells.set(id + '_paid', r.paid);
-                        else if (!modifiedCells.get(id + '_paid')) modifiedCells.delete(id + '_paid');
-                        r.paid = '';
-                        patchServerRow(r, 'paid', '');
-                        touchedCols.push('paid');
-                    }
-                } else if (status === 'تم') {
-                    if (r.amount && r.amount !== r.paid) {
-                        actionHistory.push({ id: parseInt(id), col: 'paid', oldVal: r.paid, newVal: r.amount, time: new Date() });
-                        if (!modifiedCells.has(id + '_paid')) modifiedCells.set(id + '_paid', r.paid);
-                        else if (r.amount === modifiedCells.get(id + '_paid')) modifiedCells.delete(id + '_paid');
-                        r.paid = r.amount;
-                        patchServerRow(r, 'paid', r.amount);
-                        touchedCols.push('paid');
-                    }
-                } else if (status === 'شحن' || status === 'تعديل سعر') {
-                    if (String(r.paid) !== String(priceVal)) {
-                        actionHistory.push({ id: parseInt(id), col: 'paid', oldVal: r.paid, newVal: priceVal, time: new Date() });
-                        if (!modifiedCells.has(id + '_paid')) modifiedCells.set(id + '_paid', r.paid);
-                        else if (String(priceVal) === String(modifiedCells.get(id + '_paid'))) modifiedCells.delete(id + '_paid');
-                        r.paid = priceVal;
-                        patchServerRow(r, 'paid', priceVal);
-                        touchedCols.push('paid');
-                    }
-                } else if (status === 'مؤجل' || status === 'الغاء') {
-                    if (r.statusReason) {
-                        actionHistory.push({ id: parseInt(id), col: 'statusReason', oldVal: r.statusReason, newVal: '', time: new Date() });
-                        if (!modifiedCells.has(id + '_statusReason')) modifiedCells.set(id + '_statusReason', r.statusReason);
-                        else if (!modifiedCells.get(id + '_statusReason')) modifiedCells.delete(id + '_statusReason');
-                        r.statusReason = '';
-                        patchServerRow(r, 'statusReason', '');
-                        touchedCols.push('statusReason');
-                    }
-                    if (r.paid) {
-                        actionHistory.push({ id: parseInt(id), col: 'paid', oldVal: r.paid, newVal: '', time: new Date() });
-                        if (!modifiedCells.has(id + '_paid')) modifiedCells.set(id + '_paid', r.paid);
-                        else if (!modifiedCells.get(id + '_paid')) modifiedCells.delete(id + '_paid');
-                        r.paid = '';
-                        patchServerRow(r, 'paid', '');
-                        touchedCols.push('paid');
-                    }
-                }
-
-                computeNetForRow(r);
-                patchServerRow(r, 'net', r.net);
-                _trackEmployeeEvent(r, touchedCols);
-                count++;
-            }
-        };
-        await _bulkWithProgress(Array.from(selectedIds), _stepStatus, 'جاري تحديث الحالة إلى "' + status + '"...');
-        
-        if (count > 0) {
-            Swal.fire({ icon: 'success', title: `تم تحديث الحالة إلى "${status}" لـ ${count} شحنة`, toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+        if (updatedRows > 0) {
+            Swal.fire({ icon: 'success', title: `تم تنفيذ ${opsDesc.join(' + ')} لـ ${updatedRows} شحنة`, toast: true, position: 'top-end', showConfirmButton: false, timer: 2200 });
             updateChangesBadge();
             applyFilters();
+            renderTable();
             refreshSidebar();
             clearSelection();
+        } else {
+            Swal.fire({ icon: 'info', title: 'لا توجد تغييرات', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
         }
+    }
+
+    async function bulkAssignRep() { return executeBulkBarActions(); }
+    async function bulkSetColumnValue() { return executeBulkBarActions(); }
+    async function bulkAssignStatus(status) {
+        setBulkPendingStatusUi(status);
+        return executeBulkBarActions();
     }
 
     async function bulkDeleteSelected() {
@@ -8651,7 +8691,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         var f = (c && c.f) || (a && a.f), b = (c && c.b) || (a && a.b), w = (c && c.w) || (a && a.w);
         if (b && !f) f = ccHexLum(b) > 0.5 ? '#111827' : '#ffffff';
         else if (f && !b && ccIsDark() && ccHexLum(f) < 0.2) f = null;
-        return (b ? 'background:' + b + ';' : '') + (f ? 'color:' + f + ';' : '') + (w ? 'font-weight:700;' : '');
+        return (b ? 'background:' + b + ';--bs-table-bg:' + b + ';--bs-table-bg-state:transparent;--bs-table-accent-bg:transparent;' : '') + (f ? 'color:' + f + ';' : '') + (w ? 'font-weight:700;' : '');
     }
     function ccRowOf(td) { var tr = td.closest('tr'); return tr ? fullDataset.find(function(x) { return x._id == tr.getAttribute('data-id'); }) : null; }
     function ccToggleCell(td, on) { var k = td.closest('tr').getAttribute('data-id') + '|' + td.getAttribute('data-col'); if (on === undefined) on = !colorSel.has(k); if (on) colorSel.add(k); else colorSel.delete(k); td.classList.toggle('color-sel', on); }
@@ -8695,35 +8735,57 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         } catch (e) { Swal.fire({ toast: true, position: 'top', icon: 'error', title: 'تعذّر حفظ اللون على الخادم', showConfirmButton: false, timer: 3000 }); }
         finally { _syncEnd(); }
     }
-    function ccClosePop() { var p = document.getElementById('ccPop'); if (p) p.remove(); document.removeEventListener('mousedown', ccOutside, true); }
-    function ccOutside(e) { var p = document.getElementById('ccPop'); if (p && !p.contains(e.target) && !e.target.closest('#cellColorBtn')) ccClosePop(); }
-    function ccOpenPop() {
-        if (document.getElementById('ccPop')) { ccClosePop(); return; }
+    var _ccAnchorMode = '';
+    function ccClosePop() { var p = document.getElementById('ccPop'); if (p) p.remove(); _ccAnchorMode = ''; document.removeEventListener('mousedown', ccOutside, true); }
+    function ccOutside(e) { var p = document.getElementById('ccPop'); if (p && !p.contains(e.target) && !e.target.closest('#cellColorBtn, #bulkColorBtn')) ccClosePop(); }
+    function ccOpenPopFromBulk(btn) {
+        if (!selectedIds.size) return;
+        ccClearSel();
+        ccOpenPop(btn, { bulk: true });
+    }
+    function ccOpenPop(anchorBtn, opts) {
+        opts = opts || {};
+        var mode = opts.bulk ? 'bulk' : 'top';
+        var existing = document.getElementById('ccPop');
+        if (existing) {
+            var wasSameMode = (_ccAnchorMode === mode);
+            ccClosePop();
+            if (wasSameMode) return;
+        }
         if (!ccCanUse()) return;
-        if (!_dataFromServer) { Swal.fire({ toast: true, position: 'top', icon: 'info', title: 'التلوين متاح عند فتح يومية من الخادم', showConfirmButton: false, timer: 2600 }); return; }
-        var btn = document.getElementById('cellColorBtn'), rc = btn.getBoundingClientRect();
+        if (!opts.bulk && !_dataFromServer) { Swal.fire({ toast: true, position: 'top', icon: 'info', title: 'التلوين متاح عند فتح يومية من الخادم', showConfirmButton: false, timer: 2600 }); return; }
+        var btn = anchorBtn && anchorBtn.getBoundingClientRect ? anchorBtn : document.getElementById('cellColorBtn');
+        if (!btn) return;
+        _ccAnchorMode = mode;
+        var rc = btn.getBoundingClientRect();
         var sw = function(list, kind) { return list.map(function(c) { return '<button type="button" class="cc-sw" data-k="' + kind + '" data-c="' + c + '" style="background:' + c + '" title="' + c + '"></button>'; }).join('') + '<label class="cc-sw cc-custom" title="لون مخصص"><i class="fas fa-plus"></i><input type="color" data-k="' + kind + '"></label>'; };
         var p = document.createElement('div'); p.id = 'ccPop'; p.className = 'cc-pop';
-        p.innerHTML = '<div class="cc-t"><i class="fas fa-palette"></i> تلوين الخلايا</div>' +
+        p.innerHTML = '<div class="cc-t"><i class="fas fa-palette"></i> ' + (opts.bulk ? 'تلوين الخط / الخلية (فوري للمحدد)' : 'تلوين الخلايا') + '</div>' +
             '<div class="cc-l">لون الخط</div><div class="cc-row">' + sw(CC_PAL, 'f') + '</div>' +
             '<div class="cc-l">لون الخلية</div><div class="cc-row">' + sw(CC_FILL, 'b') + '</div>' +
-            '<label class="cc-chk"><input type="checkbox" id="ccRow"> تطبيق على كل الصف</label>' +
+            '<label class="cc-chk"><input type="checkbox" id="ccRow"' + (opts.bulk ? ' checked' : '') + '> تطبيق على كل الصف</label>' +
             '<div class="cc-acts"><button type="button" class="btn btn-sm btn-outline-secondary" id="ccBold"><b>B</b> عريض</button><button type="button" class="btn btn-sm btn-outline-danger" id="ccClear"><i class="fas fa-eraser"></i> إزالة اللون</button></div>' +
-            '<div class="cc-h">Ctrl+نقر: عدّة خلايا · Shift+نقر: نطاق</div>';
+            '<div class="cc-h">' + (opts.bulk ? 'يُطبق اللون فوراً على الشحنات المحددة' : 'Ctrl+نقر: عدّة خلايا · Shift+نقر: نطاق') + '</div>';
         document.body.appendChild(p);
-        var w = p.offsetWidth; p.style.top = (rc.bottom + 8) + 'px'; p.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, rc.left + rc.width / 2 - w / 2)) + 'px';
+        var w = p.offsetWidth, h = p.offsetHeight;
+        p.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, rc.left + rc.width / 2 - w / 2)) + 'px';
+        if (rc.top > window.innerHeight * 0.55 || rc.bottom + h + 16 > window.innerHeight) {
+            p.style.top = Math.max(8, rc.top - h - 8) + 'px';
+        } else {
+            p.style.top = (rc.bottom + 8) + 'px';
+        }
         p.addEventListener('click', function(e) {
-            var s = e.target.closest('.cc-sw[data-c]'), row = document.getElementById('ccRow').checked;
+            var s = e.target.closest('.cc-sw[data-c]'), row = document.getElementById('ccRow').checked || !!opts.bulk;
             if (s) { var o = { row: row }; o[s.getAttribute('data-k')] = s.getAttribute('data-c'); ccApply(o); return; }
             if (e.target.closest('#ccBold')) ccApply({ row: row, w: 'toggle' });
             else if (e.target.closest('#ccClear')) ccApply({ row: row, clear: true });
         });
-        p.addEventListener('change', function(e) { if (e.target.type === 'color') { var o = { row: document.getElementById('ccRow').checked }; o[e.target.getAttribute('data-k')] = e.target.value; ccApply(o); } });
+        p.addEventListener('change', function(e) { if (e.target.type === 'color') { var o = { row: document.getElementById('ccRow').checked || !!opts.bulk }; o[e.target.getAttribute('data-k')] = e.target.value; ccApply(o); } });
         setTimeout(function() { document.addEventListener('mousedown', ccOutside, true); }, 0);
     }
     (function ccInit() {
         var tb = document.getElementById('tableBody'), btn = document.getElementById('cellColorBtn');
-        if (btn) btn.addEventListener('click', ccOpenPop);
+        if (btn) btn.addEventListener('click', function() { ccOpenPop(btn); });
         if (!tb) return;
         tb.addEventListener('mousedown', function(e) {
             var td = e.target.closest('td[data-col]'); if (!td || e.button !== 0) return;
