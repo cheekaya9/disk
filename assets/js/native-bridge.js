@@ -95,7 +95,7 @@
         btn.style.cssText = 'color:#fff;border:0;border-radius:14px;padding:12px 18px;font-size:15px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.3)';
         btn.onclick = toggleShift;
         callsBtn = document.createElement('button');
-        callsBtn.textContent = '📞 مكالمات العملاء';
+        callsBtn.textContent = '📞 سجل المكالمات';
         callsBtn.style.cssText = 'background:#1e40af;color:#fff;border:0;border-radius:14px;padding:10px 16px;font-size:14px;box-shadow:0 4px 14px rgba(0,0,0,.3)';
         callsBtn.onclick = function () { location.href = 'calls.html'; };
         bar.appendChild(callsBtn);

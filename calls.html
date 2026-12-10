@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>مكالمات العملاء</title>
+<title>سجل المكالمات</title>
 <script src="vendor/supabase-2.45.4.js"></script>
 <link href="vendor/fa-all.min.css" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -18,17 +18,11 @@ header a.back{width:40px;height:40px;border-radius:50%;background:var(--card);bo
 h1{font-size:1.15rem;font-weight:800;margin:0;flex:1;display:flex;align-items:center;gap:8px}h1 i{color:var(--pri)}
 #themeBtn{width:40px;height:40px;border-radius:50%;border:none;background:transparent;color:var(--mut);font-size:18px;cursor:pointer}
 #themeBtn:hover{background:var(--card)}
-.bar{display:flex;gap:8px;padding:12px 16px;flex-wrap:wrap}
-.bar select,.bar input{padding:10px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:14px;font-weight:700;font-family:inherit;flex:1;min-width:120px;outline:none}
-.bar select:focus,.bar input:focus,.vs input:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(79,70,229,.15)}
-.item{background:var(--card);border:1px solid var(--bd);border-radius:16px;margin:8px 16px;padding:12px 14px;display:flex;gap:12px;align-items:center;box-shadow:0 1px 2px rgba(15,23,42,.04)}
-.ic{font-size:20px;width:40px;height:40px;border-radius:50%;background:var(--in);display:flex;align-items:center;justify-content:center;font-weight:800}
-.nm{font-weight:800}.sub{color:var(--mut);font-size:12px;margin-top:2px;font-weight:600}
-.empty{text-align:center;color:var(--mut);padding:40px 16px;line-height:1.9;font-weight:600}
-.in{color:#10b981}.out{color:#4f46e5}.miss{color:#ef4444}
-.vbox{background:var(--card);border:1px solid var(--bd);border-radius:16px;margin:12px 16px;padding:14px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
+.wrap{padding:0 16px 24px;display:flex;flex-direction:column;gap:12px}
+.vbox{background:var(--card);border:1px solid var(--bd);border-radius:16px;margin:12px 16px 0;padding:14px;box-shadow:0 1px 2px rgba(15,23,42,.04)}
 .vh{font-weight:800;font-size:15px;margin-bottom:10px;display:flex;align-items:center;gap:8px}.vh i{color:var(--pri)}
 .vs{display:flex;gap:8px}.vs input{flex:1;padding:10px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--in);color:var(--tx);font-size:14px;font-weight:700;font-family:inherit;min-width:0;outline:none}
+.vs input:focus,.flt input:focus,.flt select:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(79,70,229,.15)}
 .vs button{padding:10px 20px;border-radius:999px;border:0;background:var(--pri);color:#fff;font-weight:800;font-size:14px;font-family:inherit;cursor:pointer}
 .vs button:active{transform:scale(.96)}
 .vset{font-size:12px;font-weight:600;color:var(--mut);margin-top:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.vset input{width:56px;padding:4px 6px;border-radius:8px;border:1px solid var(--bd);background:var(--in);color:var(--tx);font-family:inherit}
@@ -44,25 +38,84 @@ h1{font-size:1.15rem;font-weight:800;margin:0;flex:1;display:flex;align-items:ce
 .vr{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px dashed var(--bd)}.vr:last-child{border:0}.vr span:first-child{color:var(--mut);font-weight:600}
 .vhist{margin-top:8px;font-size:12px;color:var(--mut);background:var(--in);border-radius:12px;padding:8px 10px}.vhist div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}
 .vnote{font-size:12px;color:var(--mut);margin-top:8px;font-weight:600}
+/* ===== سجل المكالمات (نفس تصميم لوحة QQQ) ===== */
+.note{padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--card);font-size:11px;color:var(--mut);font-weight:600;display:flex;gap:8px;align-items:flex-start;line-height:1.7}
+.note i{color:var(--pri);margin-top:3px}.note.cl{align-items:center}.note.cl i{margin-top:0}
+.note b.r{color:#ef4444}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media (min-width:640px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.kpi small{display:block;font-size:11px;color:var(--mut);font-weight:700}
+.kpi b{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums}
+.kpi .ki{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px}
+.k-pri b{color:var(--pri)}.k-pri .ki{background:rgba(79,70,229,.15);color:var(--pri)}
+.k-ok b{color:#10b981}.k-ok .ki{background:rgba(16,185,129,.15);color:#10b981}
+.k-bad b{color:#ef4444}.k-bad .ki{background:rgba(239,68,68,.15);color:#ef4444}
+.k-wa b{color:#22c55e}.k-wa .ki{background:rgba(34,197,94,.15);color:#22c55e}
+.panel{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px}
+.flt{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:640px){.flt{grid-template-columns:repeat(5,1fr)}}
+.flt input,.flt select{padding:9px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:12px;font-weight:700;font-family:inherit;outline:none;min-width:0}
+.flt button{padding:9px 12px;border-radius:12px;border:1px solid rgba(79,70,229,.3);background:rgba(79,70,229,.1);color:var(--pri);font-size:12px;font-weight:800;font-family:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.flt button:hover{background:rgba(79,70,229,.2)}
+.mh{font-size:12px;font-weight:800;display:flex;align-items:center;gap:6px;margin-bottom:8px}.mh i{color:var(--pri)}
+.mg{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:640px){.mg{grid-template-columns:1fr 1fr}}
+.mr{padding:10px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mr .n{font-size:12px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mr .c{font-size:10px;color:var(--mut)}
+.del{padding:6px 10px;border-radius:8px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#ef4444;font-size:11px;font-weight:800;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:5px;flex-shrink:0}
+.del:hover{background:rgba(239,68,68,.2)}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+@media (min-width:640px){.row{flex-direction:row;align-items:center;justify-content:space-between}}
+.row.susp{border-color:rgba(239,68,68,.35)}
+.rl{min-width:0;display:flex;flex-direction:column;gap:4px}
+.rl .l1,.rl .l2{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.rl .l2{font-size:11px;color:var(--mut)}.rl .l2 b{color:var(--tx)}
+.cn{font-size:12px;font-weight:800}
+.bdg{padding:2px 8px;border-radius:8px;font-size:10px;font-weight:800}
+.b-wa{background:rgba(34,197,94,.15);color:#22c55e}.b-ok{background:rgba(16,185,129,.15);color:#10b981}.b-bad{background:rgba(239,68,68,.15);color:#ef4444}.b-pn{background:rgba(245,158,11,.15);color:#f59e0b}
+.code{font-size:10px;font-family:monospace;color:var(--pri);background:rgba(79,70,229,.1);padding:2px 6px;border-radius:6px}
+.rr{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:11px;flex-shrink:0}
+@media (min-width:640px){.rr{flex-direction:column;align-items:flex-end}}
+.rr .o{font-weight:800}.rr .o.bad{color:#ef4444}.rr .t{font-size:10px;color:var(--mut)}
+.empty{text-align:center;color:var(--mut);padding:32px 16px;line-height:1.9;font-weight:600;font-size:12px;background:var(--card);border:1px solid var(--bd);border-radius:16px}
+.more{text-align:center;font-size:11px;color:var(--mut);font-weight:600}
+/* نافذة تأكيد الحذف */
+.ov{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.dlg{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;max-width:360px;width:100%;font-size:13px;line-height:1.8}
+.dlg h3{margin:0 0 8px;font-size:15px;font-weight:800}.dlg p{margin:0 0 6px}.dlg .s{font-size:11px;color:var(--mut)}
+.dlg .ac{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.dlg .ac button{padding:8px 14px;border-radius:12px;font-weight:800;font-family:inherit;font-size:13px;cursor:pointer;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+.dlg .ac button.dn{background:#ef4444;border-color:#ef4444;color:#fff}.dlg .ac button:disabled{opacity:.6;cursor:default}
+.toast{position:fixed;bottom:20px;inset-inline:16px;margin:auto;max-width:420px;padding:10px 14px;border-radius:12px;background:#1e293b;color:#fff;font-size:12px;font-weight:700;text-align:center;z-index:60}
 body.embed header{display:none}
 :root[data-t="dark"]{--bg:#0f172a;--card:#1e293b;--tx:#f1f5f9;--mut:#94a3b8;--bd:#334155;--in:#0f172a}
 :root[data-t="light"]{--bg:#f8fafc;--card:#fff;--tx:#1e293b;--mut:#64748b;--bd:#e2e8f0;--in:#f1f5f9}
 </style>
 </head>
 <body>
-<header><a class="back" href="javascript:history.back()" title="رجوع"><i class="fas fa-arrow-right"></i></a><h1><i class="fas fa-phone-volume"></i> مكالمات العملاء</h1><button id="themeBtn" type="button" title="تبديل الوضع"><i class="fas fa-moon"></i></button></header>
+<header><a class="back" href="javascript:history.back()" title="رجوع"><i class="fas fa-arrow-right"></i></a><h1><i class="fas fa-phone-volume"></i> سجل المكالمات</h1><button id="themeBtn" type="button" title="تبديل الوضع"><i class="fas fa-moon"></i></button></header>
 <div class="vbox">
   <div class="vh"><i class="fas fa-magnifying-glass"></i> تحقق من اتصال المندوب بالعميل</div>
   <div class="vs"><input id="vq" placeholder="رقم الفاتورة / كود الشحنة / اسم العميل / الهاتف"><button id="vbtn" type="button">بحث</button></div>
   <div class="vset">اعتبر المكالمة «ردّ» إذا بلغت <input id="vsec" type="number" min="1" max="120" value="10"> ثانية فأكثر</div>
   <div id="vres"></div>
 </div>
-<div class="bar">
-  <select id="days"><option value="1">اليوم</option><option value="7" selected>آخر 7 أيام</option><option value="30">آخر 30 يوم (المدة المحفوظة)</option></select>
-  <select id="type"><option value="">كل الأنواع</option><option value="verified">اتصال فعلي</option><option value="suspicious">ارتداد سريع (مشبوه)</option><option value="whatsapp">واتساب</option><option value="pending">جاري/معلّق</option></select>
-  <input id="q" placeholder="بحث باسم العميل أو الرقم">
+<div class="wrap" style="padding-top:12px">
+  <div class="note"><i class="fas fa-shield-halved"></i><span>يقيس النظام مدة مغادرة المندوب للتطبيق بعد الضغط على «اتصال» مع توثيق نتيجة المكالمة؛ الرجوع خلال أقل من 3 ثوانٍ يُميَّز كـ <b class="r">ارتداد سريع مشبوه</b> (المتصفحات لا تملك صلاحية قراءة سجل مكالمات نظام الهاتف).</span></div>
+  <div class="note cl"><i class="fas fa-clock"></i><span>تُحفظ المكالمات 30 يوماً فقط</span></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="panel flt">
+    <input id="q" placeholder="بحث بالرقم، العميل، الكود...">
+    <select id="rep"><option value="">كل المناديب</option></select>
+    <select id="flag"><option value="all">كل الحالات</option><option value="verified">اتصال فعلي / موثق</option><option value="suspicious">ارتداد سريع (مشبوه)</option><option value="whatsapp_opened">واتساب</option><option value="pending">جاري/معلّق</option></select>
+    <select id="days"><option value="1">اليوم</option><option value="7" selected>آخر 7 أيام</option><option value="30">آخر 30 يوم (المدة المحفوظة)</option></select>
+    <button id="refresh" type="button"><i class="fas fa-rotate"></i> تحديث السجل</button>
+  </div>
+  <div id="mgmt"></div>
+  <div id="list"></div>
 </div>
-<div id="list"></div>
 <script src="assets/js/shipment-config.js?v=LO7"></script>
 <script src="assets/js/presence.js?v=1"></script>
 <script>
@@ -72,21 +125,59 @@ function ic(){if(b)b.innerHTML=isD()?'<i class="fas fa-sun"></i>':'<i class="fas
 try{var sv=localStorage.getItem('shipment-theme');if(sv)document.documentElement.setAttribute('data-t',sv==='dark'?'dark':'light')}catch(e){}
 ic();if(b)b.onclick=function(){var d=!isD();document.documentElement.setAttribute('data-t',d?'dark':'light');try{localStorage.setItem('shipment-theme',d?'dark':'light')}catch(e){}ic()}})();
 if(APP_EMBED){document.body.classList.add('embed');try{setZoneTheme(window.parent.zoneBridge.theme())}catch(e){}}
+// جدول الأنواع يستعمله أيضاً صندوق «تحقق من اتصال المندوب» أدناه
 var T={verified:['↗','out','اتصال فعلي'],suspicious:['⚠','miss','ارتداد سريع (مشبوه)'],whatsapp:['💬','in','واتساب'],pending:['•','','جاري/معلّق'],outgoing:['↗','out','اتصال'],other:['•','','أخرى']};
-// سجل QQQ (rep_call_logs): نوع السجل من القناة والحالة، والمدة = وقت ابتعاد المندوب عن التطبيق بعد الضغط على «اتصال»
-function kindOf(x){return x.channel==='whatsapp'?'whatsapp':(x.status_flag==='suspicious'?'suspicious':(x.status_flag==='verified'?'verified':'pending'))}
-var user={};try{user=JSON.parse(localStorage.getItem('user')||'null')||{}}catch(e){}
-var rows=[];
+// سجل QQQ (rep_call_logs): المدة = وقت ابتعاد المندوب عن التطبيق بعد الضغط على «اتصال»
+var logs=[],canDelete=false,F={q:'',rep:'',flag:'all'},LIMIT=120;
 function fmt(ms){var d=new Date(ms);return d.toLocaleDateString('ar-EG')+' '+d.toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'})}
-function dur(s){s=+s||0;if(!s)return 'بدون مدة';var m=Math.floor(s/60);return (m?m+' د ':'')+(s%60)+' ث'}
 function esc(x){return String(x==null?'':x).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function ago(iso){var s=Math.max(0,Math.round((Date.now()-new Date(iso).getTime())/1000));if(isNaN(s))return '';if(s<60)return 'الآن';var m=Math.floor(s/60);if(m<60)return 'منذ '+m+' دقيقة';var h=Math.floor(m/60);if(h<24)return 'منذ '+h+' ساعة';var d=Math.floor(h/24);return 'منذ '+d+' يوم'}
+function toast(t){var e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},3200)}
+function repsOf(){var c={};logs.forEach(function(l){if(l.rep_name)c[l.rep_name]=(c[l.rep_name]||0)+1});return c}
+function kpi(cls,ico,lbl,n){return '<div class="kpi '+cls+'"><div><small>'+lbl+'</small><b>'+n+'</b></div><span class="ki"><i class="fas '+ico+'"></i></span></div>'}
+function renderKpis(){
+  var calls=logs.filter(function(l){return l.channel==='call'}).length;
+  var ver=logs.filter(function(l){return l.status_flag==='verified'}).length;
+  var sus=logs.filter(function(l){return l.status_flag==='suspicious'}).length;
+  var wa=logs.filter(function(l){return l.channel==='whatsapp'}).length;
+  document.getElementById('kpis').innerHTML=kpi('k-pri','fa-phone','إجمالي الاتصالات',calls)+kpi('k-ok','fa-circle-check','مكالمات فعلية',ver)+kpi('k-bad','fa-triangle-exclamation','ارتداد سريع (مشبوه)',sus)+kpi('k-wa','fa-comment','واتساب',wa);
+}
+function renderRepSelect(){
+  var sel=document.getElementById('rep'),c=repsOf(),names=Object.keys(c).sort();
+  if(F.rep&&!c[F.rep])F.rep='';
+  sel.innerHTML='<option value="">كل المناديب</option>'+names.map(function(n){return '<option value="'+esc(n)+'"'+(F.rep===n?' selected':'')+'>'+esc(n)+'</option>'}).join('');
+}
+function renderMgmt(){
+  var el=document.getElementById('mgmt'),c=repsOf(),names=Object.keys(c).sort();
+  if(!canDelete||!names.length){el.innerHTML='';return}
+  el.innerHTML='<div class="panel"><div class="mh"><i class="fas fa-users"></i><span>إدارة سجلات مكالمات المناديب</span></div><div class="mg">'+names.map(function(n){
+    return '<div class="mr"><div style="min-width:0"><div class="n">'+esc(n)+'</div><div class="c">'+c[n]+' سجل</div></div><button type="button" class="del" data-del="'+esc(n)+'"><i class="fas fa-trash"></i><span>حذف سجل مكالمات المندوب</span></button></div>'}).join('')+'</div></div>';
+}
 function render(){
-  var t=document.getElementById('type').value,q=document.getElementById('q').value.trim();
-  var r=rows.filter(function(x){return (!t||x.type===t)&&(!q||(x.customer||'').indexOf(q)>-1||(x.number||'').indexOf(q)>-1||(x.rep||'').indexOf(q)>-1)});
+  renderKpis();renderRepSelect();renderMgmt();
+  var q=F.q.trim().toLowerCase();
+  var r=logs.filter(function(l){
+    if(F.rep&&l.rep_name!==F.rep)return false;
+    if(F.flag!=='all'&&l.status_flag!==F.flag)return false;
+    if(q){var hay=[l.customer_name,l.phone,l.shipment_code,l.rep_name,l.sender_name,l.outcome].join(' ').toLowerCase();if(hay.indexOf(q)===-1)return false}
+    return true});
   var el=document.getElementById('list');
-  if(!r.length){el.innerHTML='<div class="empty">لا توجد محاولات اتصال مسجّلة في هذه الفترة.<br>تُسجَّل المحاولة عندما يضغط المندوب «اتصال» أو «واتساب» من تطبيقه.</div>';return}
-  el.innerHTML=r.map(function(x){var m=T[x.type]||T.other;
-    return '<div class="item"><div class="ic '+m[1]+'">'+m[0]+'</div><div style="flex:1"><div class="nm">'+esc(x.customer||x.number)+(x.rep?' <span class="sub">— '+esc(x.rep)+'</span>':'')+'</div><div class="sub">'+esc(x.number)+(x.code?' • '+esc(x.code):'')+'</div><div class="sub">'+m[2]+' • '+dur(x.duration)+' • '+fmt(x.date)+'</div></div></div>'}).join('');
+  if(!r.length){el.innerHTML='<div class="empty">لا توجد محاولات اتصال مسجلة بعد وفق الفلاتر الحالية.<br>تُسجَّل المحاولة عندما يضغط المندوب «اتصال» أو «واتساب» من تطبيقه.</div>';return}
+  el.innerHTML='<div class="list">'+r.slice(0,LIMIT).map(function(l){
+    var susp=l.status_flag==='suspicious',ver=l.status_flag==='verified',wa=l.channel==='whatsapp';
+    var bc=wa?'b-wa':(susp?'b-bad':(ver?'b-ok':'b-pn')),bt=wa?'واتساب':(susp?'مشبوه (<3ث)':(ver?'اتصال فعلي':'جاري/معلق'));
+    return '<div class="row'+(susp?' susp':'')+'"><div class="rl"><div class="l1"><span class="bdg '+bc+'">'+bt+'</span><span class="cn">'+esc(l.customer_name||'عميل')+'</span>'+(l.shipment_code?'<span class="code">'+esc(l.shipment_code)+'</span>':'')+'</div>'
+      +'<div class="l2"><span dir="ltr"><b>'+esc(l.phone)+'</b></span><span>·</span><span>المندوب: <b>'+esc(l.rep_name)+'</b></span>'+(l.sender_name&&l.sender_name!=='غير محدد'?'<span>·</span><span>الراسل: '+esc(l.sender_name)+'</span>':'')+'</div></div>'
+      +'<div class="rr"><span class="o'+(susp?' bad':'')+'">'+esc(l.outcome||'—')+(l.duration_sec!=null?' ('+l.duration_sec+'ث)':'')+'</span><span class="t">'+ago(l.created_at)+'</span></div></div>'}).join('')+'</div>'
+    +(r.length>LIMIT?'<div class="more" style="margin-top:8px">يُعرض أول '+LIMIT+' سجل من '+r.length+' — استخدم الفلاتر لتضييق النتائج.</div>':'');
+}
+async function detectRole(){
+  try{
+    var sb=getSharedSupabaseClient(),uid=await appSessionUid();
+    if(uid){var r=await sb.from('users').select('role').eq('auth_id',uid).limit(1);
+      if(!r.error&&r.data&&r.data[0]){var ro=r.data[0].role;canDelete=(ro==='admin'||ro==='manager');return}}
+  }catch(e){}
+  canDelete=false;
 }
 async function load(){
   var days=+document.getElementById('days').value;
@@ -97,13 +188,37 @@ async function load(){
     var since=new Date(Date.now()-days*86400000).toISOString();
     var res=await sb.from('rep_call_logs').select('*').gte('created_at',since).order('created_at',{ascending:false}).limit(1000);
     if(res.error)throw res.error;
-    rows=(res.data||[]).map(function(x){return{number:x.phone,customer:x.customer_name,code:x.shipment_code,type:kindOf(x),date:new Date(x.created_at).getTime(),duration:x.duration_sec,rep:x.rep_name}});
+    logs=res.data||[];
     render();
   }catch(e){document.getElementById('list').innerHTML='<div class="empty">تعذر التحميل: '+esc(e.message||e)+'</div>'}
 }
-['days'].forEach(function(i){document.getElementById(i).onchange=load});
-document.getElementById('type').onchange=render;document.getElementById('q').oninput=render;
-load();
+function confirmDelete(rep){
+  var ov=document.createElement('div');ov.className='ov';
+  ov.innerHTML='<div class="dlg"><h3>تأكيد حذف سجل المكالمات</h3><p>هل أنت متأكد من حذف جميع سجلات مكالمات المندوب <b style="color:#ef4444">'+esc(rep)+'</b> نهائياً؟</p><p class="s">يشمل الحذف كل السجلات المحفوظة له وليس الفترة المعروضة فقط، ولا يمكن التراجع بعد التنفيذ.</p><div class="ac"><button type="button" id="dc">إلغاء</button><button type="button" class="dn" id="dk"><i class="fas fa-trash"></i> تأكيد الحذف</button></div></div>';
+  document.body.appendChild(ov);
+  ov.querySelector('#dc').onclick=function(){ov.remove()};
+  ov.onclick=function(e){if(e.target===ov)ov.remove()};
+  var ok=ov.querySelector('#dk');
+  ok.onclick=async function(){
+    ok.disabled=true;ok.textContent='جاري الحذف...';
+    try{
+      var sb=getSharedSupabaseClient();
+      var res=await sb.from('rep_call_logs').delete().eq('rep_name',rep).select('id');
+      if(res.error)throw res.error;
+      if(!res.data||!res.data.length){ov.remove();toast('لم يُحذف أي سجل — شغّل ملف supabase/rep_call_logs_delete.sql لمنح المدير صلاحية الحذف.');return}
+      ov.remove();toast('تم حذف سجل مكالمات المندوب: '+rep);
+      if(F.rep===rep)F.rep='';
+      await load();
+    }catch(e){ok.disabled=false;ok.innerHTML='<i class="fas fa-trash"></i> تأكيد الحذف';toast('تعذر حذف سجل المكالمات: '+(e.message||e))}
+  };
+}
+document.getElementById('days').onchange=load;
+document.getElementById('refresh').onclick=load;
+document.getElementById('q').oninput=function(){F.q=this.value;render()};
+document.getElementById('rep').onchange=function(){F.rep=this.value;render()};
+document.getElementById('flag').onchange=function(){F.flag=this.value;render()};
+document.getElementById('mgmt').addEventListener('click',function(e){var b=e.target.closest('[data-del]');if(b)confirmDelete(b.getAttribute('data-del'))});
+detectRole().then(load);
 /* ===== تحقق مكالمة الشحنة: بطاقة باسم المندوب (المدير / المشرف / الراسل) ===== */
 (function(){
   var OKKEY='callOkSec';
