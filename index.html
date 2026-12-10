@@ -35,12 +35,16 @@
             transition: background 0.2s, color 0.2s; margin: 0; padding: 20px;
         }
 
-        .main-container { max-width: none; width: 100%; margin: 0 auto; }
-        .app-layout {
-            display: flex; gap: 0.5rem; align-items: stretch; position: relative;
-            height: calc(100vh - 40px); height: calc(100dvh - 40px); min-height: 520px;
+        .main-container {
+            max-width: none; width: 100%; margin: 0 auto;
+            display: flex; flex-direction: column; gap: 0.6rem;
+            height: calc(100vh - 32px); height: calc(100dvh - 32px); min-height: 520px;
         }
-        .app-main-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; }
+        .app-layout {
+            display: flex; gap: 0.75rem; align-items: stretch; position: relative;
+            flex: 1; min-height: 0;
+        }
+        .app-main-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; }
 
         /* Professional Stats Cards */
         .toolbar-card {
@@ -1045,20 +1049,24 @@
         }
         .logout-btn:hover { background: rgba(239,68,68,0.1); }
         /* Tab bar */
-        .tab-bar { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; padding: 0.5rem 0; flex-shrink: 0; }
-        .tab-info { margin-inline-start: 0; margin-inline-end: auto; min-width: 0; white-space: nowrap; flex-shrink: 1; overflow: hidden; }
+        .tab-bar {
+            display: flex; align-items: center; justify-content: flex-end; gap: 0.65rem;
+            padding: 8px 14px; flex-shrink: 0; min-height: 54px;
+            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        body[data-bs-theme="dark"] .tab-bar { background: #111827; border-color: #1f2937; box-shadow: none; }
+        .tab-info { margin-inline-start: 0; margin-inline-end: auto; min-width: 0; min-height: 32px; align-items: center; white-space: nowrap; flex-shrink: 1; overflow: hidden; display: flex; }
         .tab-info > * { white-space: nowrap; }
         #fileNameBadge.hide-chip { display: none !important; }
         @media (max-width: 1599px) { .tab-bar { flex-wrap: wrap; } .tab-info { flex-basis: 100%; order: -1; margin: 0; } }
-        .tab-bar-tabs { display: flex; gap: 0.25rem; }
+        .tab-bar-tabs { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
         .tab-btn { font-size: 0.8rem; font-weight: 700; padding: 0.35rem 1rem; border: 1px solid #e2e8f0; border-radius: 20px; background: transparent; color: #64748b; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
         .tab-btn:hover { background: #f1f5f9; }
         .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-        .shipments-section { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-        .accounts-section { display: none; padding: 1rem 0; }
-        .tab-bar.active .accounts-section { display: none; }
-        .tab-bar:has(.tab-btn[data-tab="accounts"].active) ~ .shipments-section { display: none; }
-        .tab-bar:has(.tab-btn[data-tab="accounts"].active) ~ .accounts-section { display: block; flex: 1; min-height: 0; overflow-y: auto; }
+        .shipments-section { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 0.55rem; }
+        .accounts-section { display: none; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 0.25rem 0; }
+        .embed-section { display: none; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; border-radius: 14px; }
         #logoutBtn { background: transparent; border: none; color: #ef4444; font-size: 0.75rem; cursor: pointer; padding: 4px 8px; border-radius: 8px; transition: background 0.2s; font-weight: 600; }
         #logoutBtn:hover { background: rgba(239,68,68,0.1); }
         /* Accounts table */
@@ -1127,8 +1135,7 @@
         }
 
         /* Data Entry page */
-        .embed-frame { width: 100%; border: 0; display: block; height: calc(100vh - 140px); min-height: 520px; background: transparent; border-radius: 14px; }
-        #zoneFrame { width: 100%; border: 0; display: block; height: calc(100vh - 140px); min-height: 520px; background: transparent; border-radius: 14px; }
+        .embed-frame, #zoneFrame { width: 100%; border: 0; display: block; flex: 1; height: 100%; min-height: 0; background: transparent; border-radius: 14px; }
         .account-modal-card .form-group textarea { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 0.85rem; resize: vertical; }
         .account-modal-card .form-group textarea:focus { outline: none; border-color: var(--primary); }
         .acc-perms { border: 1px solid #e2e8f0; border-radius: 12px; padding: 0.6rem 0.75rem; margin-bottom: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; }
@@ -2263,7 +2270,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     <h2 class="qa-title"><i class="fas fa-users"></i> إدارة الحسابات</h2>
                     <div class="qa-head-actions">
                         <span id="onlineCountBadge" class="acc-online-count" style="display:none"></span>
-                        <button type="button" class="qa-btn qa-btn-ghost" onclick="fetchAccounts()" title="تحديث"><i class="fas fa-sync"></i> تحديث</button>
+                        <button type="button" class="qa-btn qa-btn-ghost" onclick="fetchAccounts(true)" title="تحديث"><i class="fas fa-sync"></i> تحديث</button>
                         <button type="button" class="qa-btn qa-btn-pri" onclick="showAccountModal()"><i class="fas fa-user-plus"></i> إضافة حساب جديد</button>
                     </div>
                 </div>
@@ -2294,9 +2301,9 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 </div>
             </div>
 
-            <div id="dataEntrySection" style="display:none"><iframe id="zoneFrame" title="داتا انتري"></iframe></div><!-- /dataEntrySection -->
-            <div id="callsSection" style="display:none"><iframe id="callsFrame" class="embed-frame" title="سجل المكالمات"></iframe></div>
-            <div id="mapSection" style="display:none"><iframe id="mapFrame" class="embed-frame" title="خريطة المندوبين"></iframe></div>
+            <div id="dataEntrySection" class="embed-section" style="display:none"><iframe id="zoneFrame" title="داتا انتري"></iframe></div><!-- /dataEntrySection -->
+            <div id="callsSection" class="embed-section" style="display:none"><iframe id="callsFrame" class="embed-frame" title="سجل المكالمات"></iframe></div>
+            <div id="mapSection" class="embed-section" style="display:none"><iframe id="mapFrame" class="embed-frame" title="خريطة المندوبين"></iframe></div>
         </div><!-- /mainContentArea -->
     </div>
 
@@ -7886,14 +7893,14 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
             btn.classList.add('active');
             var tab = btn.dataset.tab;
-            document.getElementById('shipmentsSection').style.display = tab === 'shipments' ? 'block' : 'none';
-            document.getElementById('accountsSection').style.display = tab === 'accounts' ? 'block' : 'none';
-            document.getElementById('dataEntrySection').style.display = tab === 'dataentry' ? 'block' : 'none';
-            document.getElementById('callsSection').style.display = tab === 'calls' ? 'block' : 'none';
-            document.getElementById('mapSection').style.display = tab === 'map' ? 'block' : 'none';
+            document.getElementById('shipmentsSection').style.display = tab === 'shipments' ? 'flex' : 'none';
+            document.getElementById('accountsSection').style.display = tab === 'accounts' ? 'flex' : 'none';
+            document.getElementById('dataEntrySection').style.display = tab === 'dataentry' ? 'flex' : 'none';
+            document.getElementById('callsSection').style.display = tab === 'calls' ? 'flex' : 'none';
+            document.getElementById('mapSection').style.display = tab === 'map' ? 'flex' : 'none';
             var _fnb = document.getElementById('fileNameBadge'); if (_fnb) _fnb.classList.toggle('hide-chip', tab !== 'shipments');
             document.getElementById('filterSidebar').style.display = tab === 'shipments' ? '' : 'none';
-            if (tab === 'accounts') fetchAccounts();
+            if (tab === 'accounts') fetchAccounts(false);
             if (tab === 'dataentry') deOpen();
             if (tab === 'calls' || tab === 'map') embedOpen(tab);
         };
@@ -7954,7 +7961,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     async function setRepGps(id, enabled) {
         try {
             await usersAdmin({ action: 'gps', id: id, enabled: !!enabled });
-            fetchAccounts();
+            fetchAccounts(true);
         } catch (e) { Swal.fire({ icon: 'error', title: 'تعذّر تغيير إعداد GPS', text: String(e && e.message || e).slice(0, 160) }); }
     }
     var _accUsers = [], _accRoleTab = 'all';
@@ -7993,26 +8000,39 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 '<div class="qa-meta"><span dir="ltr">' + escapeHtml(u.phone || '') + '</span><span aria-hidden="true">·</span><span>' + d + '</span></div></div><div class="qa-acts">' + acts + '</div></div>';
         }).join('');
     }
-    async function fetchAccounts() {
+    var _accountsLoaded = false, _accountsFetchedAt = 0, _accountsInFlight = null, _accountsLastSig = '';
+    // force=true بعد أي تعديل؛ التنقل بين التبويبات يستعمل نتيجة حديثة (10 ثوانٍ) دون وميض أو إعادة رسم
+    async function fetchAccounts(force) {
+        if (!force && _accountsLoaded && Date.now() - _accountsFetchedAt < 10000) return;
+        if (_accountsInFlight) return _accountsInFlight;
         var grid = document.getElementById('accountsGrid');
-        if (!_accUsers.length) grid.innerHTML = '<div class="qa-empty">جاري تحميل الحسابات...</div>';
-        try {
-            var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=id,username,phone,email,role,approved,tracking_enabled,created_at&order=created_at.desc', { headers: SUPABASE_HEADERS });
-            if (!res.ok) throw new Error('فشل تحميل الحسابات');
-            var users = await res.json();
-            if (currentUser && currentUser.role === 'supervisor') users = (users || []).filter(function(u) { return u.role === 'rep'; }); // المشرف يرى المناديب فقط
-            _accUsers = users || [];
-            repAccountNames = Array.from(new Set(_accUsers
-                .filter(function(u) { return u && u.role === 'rep' && u.username && u.approved !== false; })
-                .map(function(u) { return normalize(u.username); })
-                .filter(function(n) { return !!n; }))).sort(function(a, b) { return a.localeCompare(b, 'ar'); });
-            populateBulkRepsMenu();
-            renderAccounts();
-            var ob = document.getElementById('onlineCountBadge');
-            if (ob) ob.style.display = 'none';
-        } catch (err) {
-            grid.innerHTML = '<div class="qa-empty" style="color:#ef4444">خطأ: ' + escapeHtml(err.message) + '</div>';
-        }
+        if (!_accountsLoaded) grid.innerHTML = '<div class="qa-empty">جاري تحميل الحسابات...</div>';
+        _accountsInFlight = (async function() {
+            try {
+                var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=id,username,phone,email,role,approved,tracking_enabled,created_at&order=created_at.desc', { headers: SUPABASE_HEADERS });
+                if (!res.ok) throw new Error('فشل تحميل الحسابات');
+                var users = await res.json();
+                _accountsFetchedAt = Date.now();
+                if (currentUser && currentUser.role === 'supervisor') users = (users || []).filter(function(u) { return u.role === 'rep'; }); // المشرف يرى المناديب فقط
+                _accUsers = users || [];
+                repAccountNames = Array.from(new Set(_accUsers
+                    .filter(function(u) { return u && u.role === 'rep' && u.username && u.approved !== false; })
+                    .map(function(u) { return normalize(u.username); })
+                    .filter(function(n) { return !!n; }))).sort(function(a, b) { return a.localeCompare(b, 'ar'); });
+                _repAccountsFetchedAt = Date.now();
+                populateBulkRepsMenu();
+                var sig = JSON.stringify(_accUsers) + '|' + (currentUser ? currentUser.role : '');
+                if (!_accountsLoaded || sig !== _accountsLastSig) { _accountsLastSig = sig; renderAccounts(); }
+                _accountsLoaded = true;
+                var ob = document.getElementById('onlineCountBadge');
+                if (ob) ob.style.display = 'none';
+            } catch (err) {
+                if (!_accountsLoaded) grid.innerHTML = '<div class="qa-empty" style="color:#ef4444">خطأ: ' + escapeHtml(err.message) + '</div>';
+            } finally {
+                _accountsInFlight = null;
+            }
+        })();
+        return _accountsInFlight;
     }
     document.getElementById('accSearch').addEventListener('input', renderAccounts);
     document.getElementById('accRoleTabs').addEventListener('click', function(e) {
@@ -8090,7 +8110,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 await usersAdmin(body);
             });
             closeAccountModal();
-            fetchAccounts();
+            fetchAccounts(true);
             Swal.fire({ icon: 'success', title: 'تم', text: wasEdit ? 'تم تحديث الحساب' : 'تم إضافة الحساب', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
         } catch (err) {
             Swal.fire({ icon: 'error', title: 'خطأ', text: err.message });
@@ -8114,7 +8134,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     return usersAdmin({ action: 'delete', id: id });
                 })
                     .then(function() {
-                        fetchAccounts();
+                        fetchAccounts(true);
                         Swal.fire({ icon: 'success', title: 'تم', text: 'تم حذف الحساب', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
                     })
                     .catch(function(err) {
@@ -8128,7 +8148,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         AppProgress.task(approve ? 'جاري تفعيل الحساب...' : 'جاري إلغاء تفعيل الحساب...', 'جاري الحفظ...', function() {
             return usersAdmin({ action: 'approve', id: id, approved: approve });
         }).then(function() {
-            fetchAccounts();
+            fetchAccounts(true);
             Swal.fire({ icon: 'success', title: 'تم', text: approve ? 'تم تفعيل الحساب' : 'تم إلغاء تفعيل الحساب', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
         }).catch(function(err) {
             Swal.fire({ icon: 'error', title: 'خطأ', text: err.message });
