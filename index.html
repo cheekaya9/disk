@@ -643,17 +643,63 @@
 
 
         .sidebar-tab-btn {
-            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            border-radius: 9px;
             margin: 0 2px;
             border-width: 1px;
-            transition: all 0.2s ease;
+            transition: all 0.15s ease;
         }
-
+        .sb-config-count {
+            font-size: 0.7rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #475569;
+            font-variant-numeric: tabular-nums;
+        }
+        body[data-bs-theme="dark"] .sb-config-count {
+            background: rgba(255, 255, 255, 0.12);
+            color: #cbd5e1;
+        }
+        .sb-tab-count {
+            font-size: 0.68rem;
+            font-weight: 800;
+            line-height: 1;
+            padding: 2px 6px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.08);
+            color: #334155;
+            font-variant-numeric: tabular-nums;
+        }
+        .sidebar-tab-btn.has-filter .sb-tab-count {
+            background: rgba(37, 99, 235, 0.14);
+            color: #1d4ed8;
+        }
         .sidebar-tab-btn.active {
             background: var(--primary) !important;
             color: white !important;
             border-color: var(--primary) !important;
-            box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.2);
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+        }
+        .sidebar-tab-btn.active .sb-tab-count {
+            background: rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+        }
+        body[data-bs-theme="dark"] .sb-tab-count {
+            background: rgba(255, 255, 255, 0.11);
+            color: #cbd5e1;
+        }
+        body[data-bs-theme="dark"] .sidebar-tab-btn.has-filter .sb-tab-count {
+            background: rgba(96, 165, 250, 0.24);
+            color: #93c5fd;
+        }
+        body[data-bs-theme="dark"] .sidebar-tab-btn.active .sb-tab-count {
+            background: rgba(255, 255, 255, 0.24);
+            color: #ffffff;
         }
 
         /* Modal close button */
@@ -3874,26 +3920,49 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     function setColFilter(c, v) { if(v && v.length) activeColumnFilters[c]=v; else delete activeColumnFilters[c]; updateFilterTrigger(c); applyFilters(); }
 
     var _sidebarCache = {};
+    function _getSidebarRows() {
+        return fullDataset.filter(function(r) {
+            if(_archiveFilter === 'active' && r._archived) return false;
+            if(_archiveFilter === 'archived' && !r._archived) return false;
+            return true;
+        });
+    }
+    function _getColValueMap(col, sidebarData) {
+        var map = _sidebarCache[col];
+        if (!map) {
+            map = new Map();
+            _sidebarCache[col] = map;
+            sidebarData.forEach(function(r) {
+                var val = normalize(r[col]);
+                map.set(val, (map.get(val) || 0) + 1);
+            });
+        }
+        return map;
+    }
+    function _updateSidebarTabCounters(sidebarData) {
+        sbCols.forEach(function(c) {
+            var countEl = document.querySelector('#sidebarTabs .sb-tab-count[data-sb-count="' + c + '"]');
+            var btnEl = document.querySelector('#sidebarTabs .sidebar-tab-btn[data-tab="' + c + '"]');
+            if (!countEl) return;
+            var colMap = _getColValueMap(c, sidebarData);
+            var totalOpts = colMap.size;
+            var selCount = sbGet(c).length;
+            countEl.textContent = selCount > 0 ? (selCount + '/' + totalOpts) : String(totalOpts);
+            if (btnEl) btnEl.classList.toggle('has-filter', selCount > 0);
+        });
+    }
     function refreshSidebar() {
         _sidebarCache = {};
         if (!sbCols.length) { document.getElementById('sidebarBadge').innerText = '0'; return; }
         const searchInput = document.getElementById(sidebarTab + 'Search');
         const term = searchInput ? searchInput.value.toLowerCase() : "";
         
-        var map = _sidebarCache[sidebarTab];
-        var sidebarData = fullDataset.filter(function(r) {
-            if(_archiveFilter === 'active' && r._archived) return false;
-            if(_archiveFilter === 'archived' && !r._archived) return false;
-            return true;
-        });
+        var sidebarData = _getSidebarRows();
+        _updateSidebarTabCounters(sidebarData);
+
+        var map;
         if (!term) {
-            if (!map) {
-                map = new Map(); _sidebarCache[sidebarTab] = map;
-                sidebarData.forEach(r => {
-                    const val = normalize(r[sidebarTab]);
-                    map.set(val, (map.get(val) || 0) + 1);
-                });
-            }
+            map = _getColValueMap(sidebarTab, sidebarData);
         } else {
             map = new Map();
             sidebarData.forEach(r => {
@@ -3908,7 +3977,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         let activeVal = sbGet(sidebarTab);
 
         const isAllActive = Array.isArray(activeVal) ? activeVal.length === 0 : !activeVal;
-        let h = '<button class="sender-filter-item ' + (isAllActive?'active':'') + '" data-filter-value="__all__" onclick="setSidebarFilter(\'\')">الكل</button>';
+        let h = '<button class="sender-filter-item ' + (isAllActive?'active':'') + '" data-filter-value="__all__" onclick="setSidebarFilter(\'\')"><span>الكل</span><span class="badge bg-light text-dark">' + sidebarData.length + '</span></button>';
         var entries = Array.from(map.entries());
         entries.sort(function(a,b){ return a[0].localeCompare(b[0], 'ar'); });
         for (var ei = 0; ei < entries.length; ei++) {
@@ -3942,12 +4011,20 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         }
         applyFilters();
         const sidebarList = document.getElementById(col + 'List');
+        const arr2 = sbGet(col);
         if (sidebarList) {
-            const arr2 = sbGet(col);
             sidebarList.querySelectorAll('.sender-filter-item').forEach(function(b) {
                 const val = b.getAttribute('data-filter-value');
                 b.classList.toggle('active', val === '__all__' ? arr2.length === 0 : arr2.includes(val));
             });
+        }
+        const countEl = document.querySelector('#sidebarTabs .sb-tab-count[data-sb-count="' + col + '"]');
+        const btnEl = document.querySelector('#sidebarTabs .sidebar-tab-btn[data-tab="' + col + '"]');
+        if (countEl) {
+            const colMap = _getColValueMap(col, _getSidebarRows());
+            const totalOpts = colMap.size;
+            countEl.textContent = arr2.length > 0 ? (arr2.length + '/' + totalOpts) : String(totalOpts);
+            if (btnEl) btnEl.classList.toggle('has-filter', arr2.length > 0);
         }
     }
 
@@ -3959,7 +4036,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         if (!tabs || !panels) return;
         if (sbCols.indexOf(sidebarTab) < 0) sidebarTab = sbCols[0] || '';
         tabs.style.display = sbCols.length ? '' : 'none';
-        tabs.innerHTML = sbCols.map(function(c){ return '<button class="btn btn-sm btn-outline-secondary flex-grow-1 sidebar-tab-btn' + (c===sidebarTab?' active':'') + '" data-tab="' + c + '">' + escapeHtml(colDisplay[c] || c) + '</button>'; }).join('');
+        tabs.innerHTML = sbCols.map(function(c){ return '<button class="btn btn-sm btn-outline-secondary flex-grow-1 sidebar-tab-btn' + (c===sidebarTab?' active':'') + '" data-tab="' + c + '"><span>' + escapeHtml(colDisplay[c] || c) + '</span><span class="sb-tab-count" data-sb-count="' + c + '">0</span></button>'; }).join('');
         panels.innerHTML = sbCols.map(function(c){ return '<div class="sender-filter-panel' + (c===sidebarTab?' active':'') + '" id="' + c + 'Panel"><div class="p-2"><input type="text" id="' + c + 'Search" class="form-control form-control-sm rounded-pill sb-search" placeholder="بحث..."></div><div class="sender-filter-list" id="' + c + 'List"></div></div>'; }).join('');
         sbCols.forEach(function(c){ document.getElementById(c + 'Search').oninput = debouncedSidebar; });
         tabs.querySelectorAll('.sidebar-tab-btn').forEach(function(b){ b.onclick = function(){
@@ -3975,10 +4052,12 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     function sbDialogHtml() {
         var sel = _sbDraft, rest = allPossibleColumns.filter(function(c){ return sel.indexOf(c) < 0; });
         var all = sel.concat(rest), n = sel.length;
+        var rows = _getSidebarRows();
         var h = '<div id="sbConfigList" class="text-end" style="max-height:400px;overflow-y:auto">';
         all.forEach(function(c, i){
             var on = i < n;
-            h += '<div class="d-flex align-items-center justify-content-between p-2 border-bottom"><div class="d-flex align-items-center gap-3"><input type="checkbox" id="sb-check-' + c + '" ' + (on?'checked':'') + ' onchange="sbToggle(\'' + c + '\')"><label for="sb-check-' + c + '" class="mb-0 fw-bold">' + escapeHtml(colDisplay[c] || c) + '</label></div><div class="d-flex gap-1">' +
+            var cnt = rows.length ? _getColValueMap(c, rows).size : 0;
+            h += '<div class="d-flex align-items-center justify-content-between p-2 border-bottom"><div class="d-flex align-items-center gap-2"><input type="checkbox" id="sb-check-' + c + '" ' + (on?'checked':'') + ' onchange="sbToggle(\'' + c + '\')"><label for="sb-check-' + c + '" class="mb-0 fw-bold">' + escapeHtml(colDisplay[c] || c) + '</label><span class="sb-config-count">' + cnt + '</span></div><div class="d-flex gap-1">' +
               (on ? '<button class="btn btn-sm btn-outline-secondary" onclick="sbMove(' + i + ', -1)" ' + (i===0?'disabled':'') + '><i class="fas fa-chevron-up"></i></button><button class="btn btn-sm btn-outline-secondary" onclick="sbMove(' + i + ', 1)" ' + (i===n-1?'disabled':'') + '><i class="fas fa-chevron-down"></i></button>' : '') + '</div></div>';
         });
         return h + '</div>';
