@@ -261,7 +261,7 @@
                 const uid = await appSessionUid();
                 if (!uid) { window.location.replace('index.html'); return; }
                 const p = await supabaseClient.from(CONFIG.TABLES.USERS).select('role,approved').or('id.eq.' + uid + ',auth_id.eq.' + uid).maybeSingle();
-                if (!p.data || !p.data.approved || ['admin','manager','supervisor'].indexOf(p.data.role) < 0) { window.location.replace('index.html'); return; }
+                if (!p.data || !p.data.approved || ['admin','manager'].indexOf(p.data.role) < 0) { window.location.replace('index.html'); return; }
                 window.myRole = p.data.role; applyRoleUi();
             } catch (e) { window.location.replace('index.html'); }
         })();
