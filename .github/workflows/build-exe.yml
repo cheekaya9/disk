@@ -1,0 +1,28 @@
+name: Build disk EXE
+on:
+  workflow_dispatch:
+  push:
+    paths: ['desktop-exe/**', '.github/workflows/build-exe.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '18' }
+      - name: Install
+        working-directory: desktop-exe
+        run: npm install --no-audit --no-fund
+      - name: Build portable EXE (32-bit runs on Windows 7 and 10, 32-bit and 64-bit)
+        working-directory: desktop-exe
+        run: npx electron-builder --win portable --ia32 --publish never
+      - name: Show output
+        working-directory: desktop-exe
+        run: dir dist
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: exe-latest
+          name: disk EXE (latest)
+          files: desktop-exe/dist/disk-ia32.exe

@@ -1,0 +1,46 @@
+{
+  "name": "disk-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "disk - Windows shell that opens the disk app link",
+  "author": "disk",
+  "main": "main.js",
+  "scripts": {
+    "dist": "electron-builder --win portable --ia32 --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "22.3.27",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "com.cheekaya.disk",
+    "productName": "disk",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "url.js",
+      "preload.js",
+      "offline.html",
+      "build/icon.png"
+    ],
+    "compression": "maximum",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "ia32",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "disk-${arch}.exe"
+    }
+  }
+}
