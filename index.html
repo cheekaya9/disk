@@ -8390,7 +8390,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         if (deTab) deTab.style.display = 'none'; /* تبويب داتا انتري غير مضمّن في هذه النسخة */
         var cTab = document.getElementById('tabCalls'), mTab = document.getElementById('tabMap');
         if (cTab) cTab.style.display = (staff || (!!u && u.role === 'user')) ? '' : 'none';
-        if (mTab) mTab.style.display = staff ? '' : 'none';
+        if (mTab) mTab.style.display = (staff && u.role !== 'supervisor') ? '' : 'none'; /* خريطة المندوبين: للمدير فقط، مخفية عن المشرف */
     }
 
     async function applyLoginSuccess(user) {
@@ -8558,7 +8558,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     // تبويبا «مكالمات العملاء» و«خريطة المندوبين»: صفحتان مضمّنتان بنفس الجلسة (رمز الدخول المؤقت فقط عبر zoneBridge)
     function embedOpen(tab) {
         var staff = isStaff();
-        var ok = tab === 'map' ? staff : (staff || (!!currentUser && currentUser.role === 'user'));
+        var ok = tab === 'map' ? (staff && currentUser.role !== 'supervisor') : (staff || (!!currentUser && currentUser.role === 'user'));
         if (!ok) return;
         var f = document.getElementById(tab === 'map' ? 'mapFrame' : 'callsFrame');
         if (!ZB[tab]) { ZB[tab] = true; f.src = (tab === 'map' ? 'live-map.html' : 'calls.html') + '?embed=1&v=' + ZONE_V; }
