@@ -2920,6 +2920,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     // State
     let fullDataset = []; let currentDisplayData = []; let modifiedCells = new Map();
     let _chunkProg = null, _chunkResult = null;
+    let _gateTable = false; // أثناء اختيار اليومية لا تظهر بيانات الملف الجديد في الجدول
     let actionHistory = [];
     let _pendingSyncFailures = new Set();
     let selectedIds = new Set();
@@ -3432,6 +3433,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         _dataFromServer = false;
         _serverDailyValue = '';
         _currentFilePath = file.path || '';
+        _gateTable = false;
         try {
             showLoading(true, 'جاري فتح الملف...', 10, () => { _cancelRequested = true; });
             const reader = new FileReader();
@@ -3498,6 +3500,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     showLoading(true, 'جاري بناء مؤشرات البيانات...', 95);
                     await sleep(0);
                     ccFromFileRows(filteredJson, fullDataset);
+                    _gateTable = true; // لا تظهر البيانات قبل اختيار اليومية
                     buildCaches();
                     buildStatsCache();
                     _updateArchiveBtnStyle();
@@ -3523,15 +3526,22 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     try {
                         showLoading(false); await checkMissingCodes();
                     // طلب إدخال اليومية ورفع إلى السيرفر
+                    // اسم اليومية تلقائيًا: الأكثر تكرارًا في الملف، وإلا آخر يومية مستخدمة
+                    var _autoDaily = '', _dcount = {};
+                    fullDataset.forEach(function (r) { var dv = String(r.daily || r['اليومية'] || '').trim(); if (dv) _dcount[dv] = (_dcount[dv] || 0) + 1; });
+                    var _bestN = 0;
+                    Object.keys(_dcount).forEach(function (k) { if (_dcount[k] > _bestN) { _bestN = _dcount[k]; _autoDaily = k; } });
+                    if (!_autoDaily) _autoDaily = localStorage.getItem('daily_name') || '';
                     const { value: dailyVal, isConfirmed: dailyConfirmed } = await Swal.fire({
                         icon: 'question', title: 'اليومية',
-                        text: 'أدخل اسم اليومية لتعبيتها في جميع الشحنات ورفعها إلى قاعدة البيانات:',
+                        text: 'اسم اليومية (تم اقتراحه تلقائيًا، يمكنك تغييره):',
                         input: 'text',
                         inputPlaceholder: 'مثال: اليومية الأولى',
-                        inputValue: localStorage.getItem('daily_name') || '',
+                        inputValue: _autoDaily,
                         showCancelButton: true, confirmButtonText: 'رفع إلى السيرفر', cancelButtonText: 'تجاهل',
                         preConfirm: v => { if (!v.trim()) { Swal.showValidationMessage('الرجاء إدخال قيمة'); } }
                     });
+                    _gateTable = false; // تم اختيار اليومية (أو الإلغاء): تظهر البيانات الآن
                     if (dailyConfirmed && dailyVal) {
                         const dailyText = dailyVal.trim();
                         localStorage.setItem('daily_name', dailyText);
@@ -3921,6 +3931,11 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         }
     }
     function renderTable() {
+        if (_gateTable) {
+            const gb = document.getElementById('tableBody');
+            if (gb) gb.innerHTML = '<tr><td colspan="100" class="text-center p-4 text-muted">اختر اليومية لعرض الشحنات</td></tr>';
+            return;
+        }
         if (!_headerBuilt) { buildTableHeader(); _headerBuilt = true; }
         syncSbFlash();
         var tbody = document.getElementById('tableBody');
@@ -6658,8 +6673,9 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 await ccUploadForPayload(payload);
                 _clearAllSyncFailures();
                 updateChangesBadge();
-                fetchDailyFilterValues(true);
                 const uploadedDaily = payload.length ? payload[0]["اليومية"] : (_serverDailyValue || '');
+                if (uploadedDaily) _activeDailyFilter = uploadedDaily;
+                fetchDailyFilterValues(true);
                 if (uploadedDaily) {
                     await loadFromServer(uploadedDaily);
                 } else {
