@@ -3372,6 +3372,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     // ===== نافذة استيراد واحدة بعد اختيار الملف: الورقة + صف الرأس (أول 20 صف) + لصق شحنات مباشرة =====
     const _IMP_LABEL = 'display:block;padding:6px 8px;border:1px solid #e5e7eb;border-radius:10px;margin:4px 0;cursor:pointer;text-align:right;font-size:0.95rem';
     const _IMP_HEAD = 'font-weight:700;margin:12px 0 6px;color:#1e3a5f;text-align:right';
+    const _IMP_SEL = 'width:100%;padding:8px 10px;border-radius:10px;border:1px solid #cbd5e1;font-size:0.95rem;direction:rtl;text-align:right;background:#fff;margin-bottom:4px';
     const _IMP_BTN = 'padding:8px 14px;border-radius:10px;border:1px solid #1e3a5f;background:#fff;color:#1e3a5f;cursor:pointer;font-size:0.95rem';
     function _impEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -3398,7 +3399,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             }
             let text = vals.length ? vals.join('  |  ') : '(صف فارغ)';
             if (text.length > 110) text = text.slice(0, 110) + '…';
-            h += '<label style="' + _IMP_LABEL + '"><input type="radio" name="imp-row" value="' + r + '"' + (r === checked ? ' checked' : '') + '> <b>الصف ' + (r + 1) + '</b> <span style="color:#475569">' + _impEsc(text) + '</span></label>';
+            h += '<option value="' + r + '"' + (r === checked ? ' selected' : '') + '>الصف ' + (r + 1) + ': ' + _impEsc(text) + '</option>';
         }
         return h;
     }
@@ -3414,7 +3415,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const candRowFor = function(name) { const c = found.find(function(f) { return f.sheet === name; }); return c ? c.headerRow : 0; };
         const sheetsHtml = sheetIdx.map(function(i) {
             const n = workbook.SheetNames[i];
-            return '<label style="' + _IMP_LABEL + '"><input type="radio" name="imp-sheet" value="' + i + '"' + (n === defSheet ? ' checked' : '') + '> ' + _impEsc(n) + '</label>';
+            return '<option value="' + i + '"' + (n === defSheet ? ' selected' : '') + '>' + _impEsc(n) + '</option>';
         }).join('');
         const defWs = workbook.Sheets[defSheet];
         const res = await Swal.fire({
@@ -3424,10 +3425,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             confirmButtonText: 'فتح',
             cancelButtonText: 'إلغاء',
             html: '<div style="text-align:right;direction:rtl">' +
-                '<div style="' + _IMP_HEAD + '">1) أوراق العمل</div>' +
-                '<div id="imp-sheets" style="max-height:160px;overflow:auto">' + sheetsHtml + '</div>' +
-                '<div style="' + _IMP_HEAD + '">2) اختر صف الرأس (من أول 20 صف)</div>' +
-                '<div id="imp-rows" style="max-height:240px;overflow:auto">' + _impRowsHtml(defWs, candRowFor(defSheet)) + '</div>' +
+                '<div style="' + _IMP_HEAD + '">1) ورقة العمل</div>' +
+                '<select id="imp-sheet" style="' + _IMP_SEL + '">' + sheetsHtml + '</select>' +
+                '<div style="' + _IMP_HEAD + '">2) صف الرأس (من أول 20 صف)</div>' +
+                '<select id="imp-row" style="' + _IMP_SEL + '">' + _impRowsHtml(defWs, candRowFor(defSheet)) + '</select>' +
                 '<div style="' + _IMP_HEAD + '">3) لصق شحنات مباشرة</div>' +
                 '<button type="button" id="imp-paste-btn" style="' + _IMP_BTN + '">＋ إظهار مربع اللصق</button>' +
                 '<div id="imp-paste-wrap" style="display:none;margin-top:8px">' +
@@ -3436,18 +3437,16 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 '</div></div>',
             didOpen: function() {
                 const popup = Swal.getPopup();
+                const sheetSel = popup.querySelector('#imp-sheet');
+                const rowSel = popup.querySelector('#imp-row');
                 const srcWs = function() {
                     const t = popup.querySelector('#imp-paste').value.trim();
                     if (t) return _impParseText(t);
-                    const el = popup.querySelector('input[name=imp-sheet]:checked');
-                    return el ? workbook.Sheets[workbook.SheetNames[parseInt(el.value, 10)]] : null;
+                    return workbook.Sheets[workbook.SheetNames[parseInt(sheetSel.value, 10)]];
                 };
-                const curRow = function() { const el = popup.querySelector('input[name=imp-row]:checked'); return el ? parseInt(el.value, 10) : null; };
-                const redraw = function(row) { popup.querySelector('#imp-rows').innerHTML = _impRowsHtml(srcWs(), row); };
-                popup.querySelectorAll('input[name=imp-sheet]').forEach(function(el) {
-                    el.addEventListener('change', function() { redraw(candRowFor(workbook.SheetNames[parseInt(el.value, 10)])); });
-                });
-                popup.querySelector('#imp-paste').addEventListener('input', function() { redraw(curRow()); });
+                const redraw = function(row) { rowSel.innerHTML = _impRowsHtml(srcWs(), row); };
+                sheetSel.addEventListener('change', function() { redraw(candRowFor(workbook.SheetNames[parseInt(sheetSel.value, 10)])); });
+                popup.querySelector('#imp-paste').addEventListener('input', function() { redraw(parseInt(rowSel.value, 10)); });
                 popup.querySelector('#imp-paste-btn').addEventListener('click', function() {
                     const w = popup.querySelector('#imp-paste-wrap');
                     w.style.display = w.style.display === 'none' ? 'block' : 'none';
@@ -3455,15 +3454,14 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             },
             preConfirm: function() {
                 const popup = Swal.getPopup();
-                const rowEl = popup.querySelector('input[name=imp-row]:checked');
-                const row = rowEl ? parseInt(rowEl.value, 10) : 0;
+                const row = parseInt(popup.querySelector('#imp-row').value, 10) || 0;
                 const txt = popup.querySelector('#imp-paste').value.trim();
                 if (txt) {
-                    if (!_impParseText(txt)) { Swal.showValidationMessage('لم أجد بيانات في النص الملصوق'); return false; }
-                    return { pasted: true, ws: _impParseText(txt), headerRow: row };
+                    const pws = _impParseText(txt);
+                    if (!pws) { Swal.showValidationMessage('لم أجد بيانات في النص الملصوق'); return false; }
+                    return { pasted: true, ws: pws, headerRow: row };
                 }
-                const sEl = popup.querySelector('input[name=imp-sheet]:checked');
-                const sIdx = sEl ? parseInt(sEl.value, 10) : sheetIdx[0];
+                const sIdx = parseInt(popup.querySelector('#imp-sheet').value, 10);
                 return { pasted: false, sheetIndex: sIdx, sheet: workbook.SheetNames[sIdx], headerRow: row };
             }
         });
@@ -3473,8 +3471,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
 
     async function extractShipmentRows(workbook, fileName) {
         const found = findHeaderCandidates(workbook);
+        showLoading(false);
         const choice = await chooseImportSource(workbook, found);
         if (!choice) return { cancelled: true };
+        showLoading(true, 'جاري قراءة البيانات...', 50);
         const ws = choice.pasted ? choice.ws : workbook.Sheets[choice.sheet];
         if (!ws || !ws['!ref']) return { error: 'الورقة المختارة فارغة' };
         if (!choice.pasted) { try { localStorage.setItem('import_pref_sheet', choice.sheet); } catch (e) {} }
