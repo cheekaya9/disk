@@ -3408,10 +3408,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const sheetIdx = [];
         workbook.SheetNames.forEach(function(n, i) { if (!(typeof HISTORY_SHEET !== 'undefined' && n === HISTORY_SHEET)) sheetIdx.push(i); });
         if (!sheetIdx.length) sheetIdx.push(0);
-        let pref = '';
-        try { pref = localStorage.getItem('import_pref_sheet') || ''; } catch (e) {}
-        const best = found.find(function(c) { return c.sheet === pref; }) || (found.length ? found[0] : null);
-        const defSheet = best ? best.sheet : workbook.SheetNames[sheetIdx[0]];
+        // الافتراضي دائماً أول ورقة عمل في الملف
+        const defSheet = workbook.SheetNames[sheetIdx[0]];
         const candRowFor = function(name) { const c = found.find(function(f) { return f.sheet === name; }); return c ? c.headerRow : 0; };
         const sheetsHtml = sheetIdx.map(function(i) {
             const n = workbook.SheetNames[i];
