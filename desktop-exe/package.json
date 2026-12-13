@@ -2,7 +2,7 @@
   "name": "disk-desktop",
   "version": "1.0.0",
   "private": true,
-  "description": "disk - Windows shell that opens the disk app link",
+  "description": "لايت شبينج تجريبي - Windows shell",
   "author": "disk",
   "main": "main.js",
   "scripts": {
@@ -14,7 +14,7 @@
   },
   "build": {
     "appId": "com.cheekaya.disk",
-    "productName": "disk",
+    "productName": "لايت شبينج تجريبي",
     "directories": {
       "output": "dist",
       "buildResources": "build"

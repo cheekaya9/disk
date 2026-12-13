@@ -4,6 +4,7 @@ const { app, BrowserWindow, Menu, shell, dialog, session, ipcMain } = require('e
 const path = require('path');
 const fs = require('fs');
 const { normalizeUrl } = require('./url');
+const APP_NAME = 'لايت شبينج تجريبي';
 
 app.disableHardwareAcceleration();                       // old GPUs / weak PCs
 app.commandLine.appendSwitch('renderer-process-limit', '1');
@@ -82,7 +83,7 @@ function buildMenu() {
       { label: 'خروج', click: () => { if (win && !win.isDestroyed()) win.close(); } }
     ] },
     { label: 'مساعدة', submenu: [
-      { label: 'الرابط الحالي', click: () => dialog.showMessageBox(win, { type: 'info', title: 'disk', noLink: true,
+      { label: 'الرابط الحالي', click: () => dialog.showMessageBox(win, { type: 'info', title: APP_NAME, noLink: true,
           message: 'الرابط الحالي', detail: appUrl || 'لم يتم إدخال رابط بعد', buttons: ['حسنًا'] }).catch(() => {}) }
     ] }
   ]);
@@ -93,7 +94,7 @@ function buildMenu() {
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 360, minHeight: 500,
-    show: false, backgroundColor: '#071d44', title: 'disk',
+    show: false, backgroundColor: '#071d44', title: APP_NAME,
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false,
       preload: path.join(__dirname, 'preload.js') }
@@ -108,7 +109,8 @@ function createWindow() {
     if (k === 'f5' && input.control) { e.preventDefault(); openApp(); }
     else if (k === 'f5' || (input.control && k === 'r')) { e.preventDefault(); wc.reload(); }
   });
-  wc.on('page-title-updated', (e) => { e.preventDefault(); });   // keep the window title "disk"
+  // الصفحة تغيّر عنوانها داخليًا: نُبقي اسم النافذة ثابتًا
+  wc.on('page-title-updated', (e) => { e.preventDefault(); if (win && !win.isDestroyed()) win.setTitle(APP_NAME); });   // keep the window title "disk"
   wc.on('did-fail-load', (_e, code, _d, url, isMainFrame) => {
     if (isMainFrame && code !== -3 && url && url.startsWith('http')) showOffline(code, _d);
   });
@@ -131,27 +133,27 @@ function createWindow() {
     closeDialogOpen = true;
     let r;
     try {
-      r = await dialog.showMessageBox(win, { type: 'question', title: 'disk', noLink: true,
+      r = await dialog.showMessageBox(win, { type: 'question', title: APP_NAME, noLink: true,
         message: 'هل تريد إغلاق disk؟', buttons: ['إغلاق', 'رجوع للتطبيق'], defaultId: 0, cancelId: 1 });
     } catch (_) { r = { response: 0 }; }
     closeDialogOpen = false;
     if (r.response === 0) { forceClose = true; win.close(); }   // fires the page's beforeunload
   });
   wc.on('will-prevent-unload', (e) => {
-    const r = dialog.showMessageBoxSync(win, { type: 'warning', title: 'disk', noLink: true,
+    const r = dialog.showMessageBoxSync(win, { type: 'warning', title: APP_NAME, noLink: true,
       message: 'الصفحة فيها تعديلات لم يتم حفظها',
       detail: 'لو غادرت الآن هتضيع التعديلات. هل تريد المغادرة؟',
       buttons: ['مغادرة', 'البقاء في الصفحة'], defaultId: 1, cancelId: 1 });
     if (r === 0) e.preventDefault(); else forceClose = false;
   });
   wc.on('render-process-gone', async () => {
-    const r = await dialog.showMessageBox(win, { type: 'error', title: 'disk', noLink: true,
+    const r = await dialog.showMessageBox(win, { type: 'error', title: APP_NAME, noLink: true,
       message: 'حصلت مشكلة في الصفحة وتوقفت', detail: 'ممكن يكون السبب قلة الذاكرة. اضغط إعادة التحميل للمتابعة.',
       buttons: ['إعادة التحميل', 'إغلاق التطبيق'], defaultId: 0, cancelId: 1 });
     if (r.response === 0) openApp(); else { forceClose = true; win.destroy(); }
   });
   win.on('unresponsive', async () => {
-    const r = await dialog.showMessageBox(win, { type: 'warning', title: 'disk', noLink: true,
+    const r = await dialog.showMessageBox(win, { type: 'warning', title: APP_NAME, noLink: true,
       message: 'الصفحة مش بتستجيب', detail: 'ممكن تستنى شوية (لو العملية كبيرة)، أو تعيد التحميل.',
       buttons: ['انتظار', 'إعادة التحميل'], defaultId: 0, cancelId: 0 });
     if (r.response === 1) wc.reload();
@@ -171,12 +173,12 @@ function setupDownloads() {
       if (state === 'cancelled' || !win || win.isDestroyed()) return;
       const p = item.getSavePath() || item.getFilename();
       if (state === 'completed') {
-        dialog.showMessageBox(win, { type: 'info', title: 'disk', noLink: true, message: 'تم حفظ الملف', detail: p,
+        dialog.showMessageBox(win, { type: 'info', title: APP_NAME, noLink: true, message: 'تم حفظ الملف', detail: p,
           buttons: ['فتح الملف', 'فتح المجلد', 'تم'], defaultId: 2, cancelId: 2 })
           .then((r) => { if (r.response === 0) shell.openPath(p); else if (r.response === 1) shell.showItemInFolder(p); })
           .catch(() => {});
       } else {
-        dialog.showMessageBox(win, { type: 'error', title: 'disk', noLink: true, message: 'تعذّر حفظ الملف',
+        dialog.showMessageBox(win, { type: 'error', title: APP_NAME, noLink: true, message: 'تعذّر حفظ الملف',
           detail: 'اتأكد إن الملف مش مفتوح في Excel أو برنامج تاني، وإن فيه مساحة فاضية، وإن عندك صلاحية الكتابة في المكان ده، ثم جرّب تاني.\n\n' + p,
           buttons: ['حسنًا'] }).catch(() => {});
       }
