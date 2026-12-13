@@ -2797,11 +2797,15 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         <button type="button" class="modal-close-btn is-corner" onclick="closeMyAccount()" title="إغلاق" aria-label="إغلاق"><i class="fas fa-times"></i></button>
         <h4><i class="fas fa-user-edit text-primary me-1"></i> تعديل الحساب</h4>
         <div class="form-group">
+            <label>كلمة المرور القديمة</label>
+            <input type="password" id="myOldPass" placeholder="كلمة المرور القديمة" dir="ltr" autocomplete="current-password">
+        </div>
+        <div class="form-group">
             <label>كلمة المرور الجديدة</label>
             <input type="password" id="myNewPass" placeholder="كلمة المرور الجديدة" dir="ltr" autocomplete="new-password">
         </div>
         <div class="form-group">
-            <label>تأكيد كلمة المرور</label>
+            <label>تأكيد كلمة المرور الجديدة</label>
             <input type="password" id="myConfirmPass" placeholder="أعد كتابة كلمة المرور" dir="ltr" autocomplete="new-password">
         </div>
         <div style="font-size:0.72rem;color:#64748b">8 أحرف على الأقل، ويجب أن تتطابق الكلمتان.</div>
@@ -8425,21 +8429,25 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     document.addEventListener('click', function(ev) { if (!ev.target.closest || !ev.target.closest('.acc-menu-wrap')) closeAccountMenu(); });
     document.addEventListener('keydown', function(ev) { if (ev.key === 'Escape') closeAccountMenu(); });
     function openMyAccount() {
+        document.getElementById('myOldPass').value = '';
         document.getElementById('myNewPass').value = '';
         document.getElementById('myConfirmPass').value = '';
         document.getElementById('myAccError').classList.remove('show');
         document.getElementById('myAccountOverlay').classList.add('show');
-        setTimeout(function() { document.getElementById('myNewPass').focus(); }, 50);
+        setTimeout(function() { document.getElementById('myOldPass').focus(); }, 50);
     }
     function closeMyAccount() { document.getElementById('myAccountOverlay').classList.remove('show'); }
     function myAccFail(msg) { var e = document.getElementById('myAccError'); e.textContent = msg; e.classList.add('show'); }
     async function saveMyPassword() {
-        var p1 = document.getElementById('myNewPass').value, p2 = document.getElementById('myConfirmPass').value;
+        var p0 = document.getElementById('myOldPass').value, p1 = document.getElementById('myNewPass').value, p2 = document.getElementById('myConfirmPass').value;
+        if (!p0) return myAccFail('الرجاء إدخال كلمة المرور القديمة');
         if (p1.length < 8) return myAccFail('كلمة المرور يجب ألا تقل عن 8 أحرف');
         if (p1 !== p2) return myAccFail('كلمتا المرور غير متطابقتين');
+        if (p1 === p0) return myAccFail('كلمة المرور الجديدة يجب أن تختلف عن القديمة');
         if (!_session) return myAccFail('انتهت الجلسة، سجّل الدخول من جديد');
         var btn = document.getElementById('myAccSaveBtn'); btn.disabled = true;
         try {
+            if (!(await verifyPassword(p0))) return myAccFail('كلمة المرور القديمة غير صحيحة');
             if (Date.now() - _sessionAt > 50 * 60 * 1000) await doRefresh();
             var res = await fetch(SUPABASE_BASE + '/auth/v1/user', {
                 method: 'PUT',
@@ -8744,10 +8752,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         document.getElementById('accountSaveBtn').textContent = data ? 'تحديث البيانات' : 'إنشاء الحساب';
         document.getElementById('accUsername').value = data ? (data.username || '') : '';
         // اسم الحساب لا يغيّره إلا المدير العام / المدير (المشرف يعدّل بقية البيانات فقط؛ والخادم يرفض التغيير أيضًا)
-        var nameLocked = !!data && !isFullAdmin();
+        var nameLocked = !!data; /* الاسم لا يتغير لأي حساب بعد إنشائه */
         var unEl = document.getElementById('accUsername');
         unEl.readOnly = nameLocked;
-        unEl.title = nameLocked ? 'تغيير اسم الحساب متاح للمدير فقط' : '';
+        unEl.title = nameLocked ? 'لا يمكن تغيير اسم الحساب' : '';
         unEl.style.opacity = nameLocked ? '.6' : '';
         document.getElementById('accPhone').value = data ? (data.phone || '') : '';
         document.getElementById('accPassword').value = '';
