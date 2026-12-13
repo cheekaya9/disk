@@ -3369,41 +3369,127 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         return XLSX.read(bytes, { type: 'array' });
     }
 
-    async function pickCandidate(cands) {
-        const best = cands[0];
-        const close = cands.filter(function(c) { return c.score >= Math.max(MIN_KNOWN_HEADERS, best.score - 2); });
-        if (close.length < 2) return best;
+    // ===== نافذة استيراد واحدة بعد اختيار الملف: الورقة + صف الرأس (أول 20 صف) + لصق شحنات مباشرة =====
+    const _IMP_LABEL = 'display:block;padding:6px 8px;border:1px solid #e5e7eb;border-radius:10px;margin:4px 0;cursor:pointer;text-align:right;font-size:0.95rem';
+    const _IMP_HEAD = 'font-weight:700;margin:12px 0 6px;color:#1e3a5f;text-align:right';
+    const _IMP_BTN = 'padding:8px 14px;border-radius:10px;border:1px solid #1e3a5f;background:#fff;color:#1e3a5f;cursor:pointer;font-size:0.95rem';
+    function _impEsc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+    function _impParseText(text) {
+        // الصق من Excel: الأعمدة مفصولة بـ Tab، والسطر الأول هو الرأس
+        const lines = String(text || '').replace(/\r/g, '').split('\n').filter(function(l) { return l.trim() !== ''; });
+        if (!lines.length) return null;
+        const aoa = lines.map(function(l) { return l.split('\t').map(function(v) { return v.trim(); }); });
+        return XLSX.utils.aoa_to_sheet(aoa);
+    }
+
+    function _impRowsHtml(ws, checked) {
+        if (!ws || !ws['!ref']) return '<div style="' + _IMP_HEAD + '">لا توجد صفوف</div>';
+        const ref = XLSX.utils.decode_range(ws['!ref']);
+        const last = Math.min(ref.e.r, ref.s.r + 19);
+        const maxC = Math.min(ref.e.c, ref.s.c + 11);
+        if (checked == null || checked < ref.s.r || checked > last) checked = ref.s.r;
+        let h = '';
+        for (let r = ref.s.r; r <= last; r++) {
+            const vals = [];
+            for (let c = ref.s.c; c <= maxC; c++) {
+                const cell = ws[XLSX.utils.encode_cell({ r: r, c: c })];
+                if (cell && cell.v != null && String(cell.v).trim() !== '') vals.push(String(cell.v).trim());
+            }
+            let text = vals.length ? vals.join('  |  ') : '(صف فارغ)';
+            if (text.length > 110) text = text.slice(0, 110) + '…';
+            h += '<label style="' + _IMP_LABEL + '"><input type="radio" name="imp-row" value="' + r + '"' + (r === checked ? ' checked' : '') + '> <b>الصف ' + (r + 1) + '</b> <span style="color:#475569">' + _impEsc(text) + '</span></label>';
+        }
+        return h;
+    }
+
+    async function chooseImportSource(workbook, found) {
+        const sheetIdx = [];
+        workbook.SheetNames.forEach(function(n, i) { if (!(typeof HISTORY_SHEET !== 'undefined' && n === HISTORY_SHEET)) sheetIdx.push(i); });
+        if (!sheetIdx.length) sheetIdx.push(0);
         let pref = '';
         try { pref = localStorage.getItem('import_pref_sheet') || ''; } catch (e) {}
-        const remembered = close.find(function(c) { return c.sheet === pref; });
-        if (remembered) return remembered;
-        const opts = {};
-        close.forEach(function(c, i) { opts[i] = c.sheet + '  —  الرأس في الصف ' + (c.headerRow + 1) + '  —  حوالي ' + c.dataRows + ' صف'; });
+        const best = found.find(function(c) { return c.sheet === pref; }) || (found.length ? found[0] : null);
+        const defSheet = best ? best.sheet : workbook.SheetNames[sheetIdx[0]];
+        const candRowFor = function(name) { const c = found.find(function(f) { return f.sheet === name; }); return c ? c.headerRow : 0; };
+        const sheetsHtml = sheetIdx.map(function(i) {
+            const n = workbook.SheetNames[i];
+            return '<label style="' + _IMP_LABEL + '"><input type="radio" name="imp-sheet" value="' + i + '"' + (n === defSheet ? ' checked' : '') + '> ' + _impEsc(n) + '</label>';
+        }).join('');
+        const defWs = workbook.Sheets[defSheet];
         const res = await Swal.fire({
-            icon: 'question', title: 'أي ورقة تريد فتحها؟',
-            text: 'وجدت أكثر من ورقة تحتوي على جدول شحنات.',
-            input: 'radio', inputOptions: opts, inputValue: '0',
-            showCancelButton: true, confirmButtonText: 'فتح', cancelButtonText: 'إلغاء'
+            title: 'استيراد الشحنات',
+            width: 720,
+            showCancelButton: true,
+            confirmButtonText: 'فتح',
+            cancelButtonText: 'إلغاء',
+            html: '<div style="text-align:right;direction:rtl">' +
+                '<div style="' + _IMP_HEAD + '">1) أوراق العمل</div>' +
+                '<div id="imp-sheets" style="max-height:160px;overflow:auto">' + sheetsHtml + '</div>' +
+                '<div style="' + _IMP_HEAD + '">2) اختر صف الرأس (من أول 20 صف)</div>' +
+                '<div id="imp-rows" style="max-height:240px;overflow:auto">' + _impRowsHtml(defWs, candRowFor(defSheet)) + '</div>' +
+                '<div style="' + _IMP_HEAD + '">3) لصق شحنات مباشرة</div>' +
+                '<button type="button" id="imp-paste-btn" style="' + _IMP_BTN + '">＋ إظهار مربع اللصق</button>' +
+                '<div id="imp-paste-wrap" style="display:none;margin-top:8px">' +
+                '<textarea id="imp-paste" rows="6" placeholder="الصق هنا الصفوف (انسخها من Excel، والسطر الأول هو الرأس)" style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:10px;padding:8px;font-size:0.9rem;direction:rtl"></textarea>' +
+                '<div style="color:#64748b;font-size:0.85rem;margin-top:4px;text-align:right">إذا كان هذا المربع غير فارغ فسيتم استخدام الشحنات الملصوقة بدلاً من الورقة المختارة.</div>' +
+                '</div></div>',
+            didOpen: function() {
+                const popup = Swal.getPopup();
+                const srcWs = function() {
+                    const t = popup.querySelector('#imp-paste').value.trim();
+                    if (t) return _impParseText(t);
+                    const el = popup.querySelector('input[name=imp-sheet]:checked');
+                    return el ? workbook.Sheets[workbook.SheetNames[parseInt(el.value, 10)]] : null;
+                };
+                const curRow = function() { const el = popup.querySelector('input[name=imp-row]:checked'); return el ? parseInt(el.value, 10) : null; };
+                const redraw = function(row) { popup.querySelector('#imp-rows').innerHTML = _impRowsHtml(srcWs(), row); };
+                popup.querySelectorAll('input[name=imp-sheet]').forEach(function(el) {
+                    el.addEventListener('change', function() { redraw(candRowFor(workbook.SheetNames[parseInt(el.value, 10)])); });
+                });
+                popup.querySelector('#imp-paste').addEventListener('input', function() { redraw(curRow()); });
+                popup.querySelector('#imp-paste-btn').addEventListener('click', function() {
+                    const w = popup.querySelector('#imp-paste-wrap');
+                    w.style.display = w.style.display === 'none' ? 'block' : 'none';
+                });
+            },
+            preConfirm: function() {
+                const popup = Swal.getPopup();
+                const rowEl = popup.querySelector('input[name=imp-row]:checked');
+                const row = rowEl ? parseInt(rowEl.value, 10) : 0;
+                const txt = popup.querySelector('#imp-paste').value.trim();
+                if (txt) {
+                    if (!_impParseText(txt)) { Swal.showValidationMessage('لم أجد بيانات في النص الملصوق'); return false; }
+                    return { pasted: true, ws: _impParseText(txt), headerRow: row };
+                }
+                const sEl = popup.querySelector('input[name=imp-sheet]:checked');
+                const sIdx = sEl ? parseInt(sEl.value, 10) : sheetIdx[0];
+                return { pasted: false, sheetIndex: sIdx, sheet: workbook.SheetNames[sIdx], headerRow: row };
+            }
         });
         if (!res.isConfirmed) return null;
-        const chosen = close[parseInt(res.value, 10)] || best;
-        try { localStorage.setItem('import_pref_sheet', chosen.sheet); } catch (e) {}
-        return chosen;
+        return res.value;
     }
 
     async function extractShipmentRows(workbook, fileName) {
         const found = findHeaderCandidates(workbook);
-        if (!found.length) {
-            return { error: 'لم أجد جدول شحنات في الملف. تأكد أن الرأس يحتوي أسماء أعمدة مثل: اسم العميل، العنوان، الهاتف، المبلغ، كود الشحنة' };
-        }
-        const cands = found.filter(function(c) { return c.dataRows > 0; });
-        if (!cands.length) return { error: 'وجدت جدولاً في ورقة ' + found[0].sheet + ' لكنه لا يحتوي على بيانات' };
-        const pick = await pickCandidate(cands);
-        if (!pick) return { cancelled: true };
-        const ws = workbook.Sheets[pick.sheet];
+        const choice = await chooseImportSource(workbook, found);
+        if (!choice) return { cancelled: true };
+        const ws = choice.pasted ? choice.ws : workbook.Sheets[choice.sheet];
+        if (!ws || !ws['!ref']) return { error: 'الورقة المختارة فارغة' };
+        if (!choice.pasted) { try { localStorage.setItem('import_pref_sheet', choice.sheet); } catch (e) {} }
         const ref = XLSX.utils.decode_range(ws['!ref']);
-        const range = { s: { r: pick.headerRow, c: pick.firstCol }, e: { r: ref.e.r, c: pick.lastCol } };
+        const hr = choice.headerRow;
+        let minC = -1, maxC = -1;
+        for (let c = ref.s.c; c <= ref.e.c; c++) {
+            const cell = ws[XLSX.utils.encode_cell({ r: hr, c: c })];
+            if (cell && cell.v != null && String(cell.v).trim() !== '') { if (minC === -1) minC = c; maxC = c; }
+        }
+        if (minC === -1) return { error: 'الصف المختار فارغ، اختر صف الرأس الصحيح' };
+        const pick = { sheet: choice.pasted ? 'لصق' : choice.sheet, sheetIndex: choice.pasted ? -1 : choice.sheetIndex, headerRow: hr, firstCol: minC, lastCol: maxC };
+        const range = { s: { r: hr, c: minC }, e: { r: ref.e.r, c: maxC } };
         const json = XLSX.utils.sheet_to_json(ws, { range: range, defval: '' });
+        if (!json.length) return { error: 'لا توجد صفوف بيانات أسفل صف الرأس المختار' };
         try { await ccAttachFileColors(json, ws, pick, range, fileName); } catch (e) { console.warn('ألوان الملف', e); _fileHasColors = false; }
         const headers = json.length ? Object.keys(json[0]) : [];
         // dates stored as Excel serial numbers -> d/m/yyyy text
@@ -3420,7 +3506,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             });
         }
         // Writing back into the source file is only safe for the classic layout (plain .xlsx, first sheet, header on row 1).
-        // For anything else (xlsb, csv, ods, other sheets/rows) the user's own workbook must never be overwritten.
+        // For anything else (xlsb, csv, ods, other sheets/rows, pasted data) the user's own workbook must never be overwritten.
         const classic = /\.xlsx$/i.test(fileName || '') && pick.sheetIndex === 0 && pick.headerRow === 0 && pick.firstCol === 0;
         return { json: json, readOnlySource: !classic, sheet: pick.sheet, headerRow: pick.headerRow + 1 };
     }
@@ -7533,8 +7619,36 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
     
     // Prompt user for daily value and fill empty cells
+    // توليد أكواد للشحنات التي ليس لها كود
+    function _generateCodesFor(list) {
+        var existingCodes = new Set(fullDataset.map(function(r) { return r.code; }).filter(Boolean));
+        list.forEach(function(r) {
+            var newCode;
+            do {
+                var now = new Date();
+                var dateStr = now.getFullYear().toString().slice(-2) +
+                    (now.getMonth() + 1).toString().padStart(2, '0') +
+                    now.getDate().toString().padStart(2, '0');
+                var randomStr = Math.random().toString(36).substring(2, 8).toUpperCase();
+                newCode = 'AR-' + dateStr + '-' + randomStr;
+            } while (existingCodes.has(newCode));
+            var id = r._id.toString();
+            actionHistory.push({ id: parseInt(id), col: 'code', oldVal: r.code, newVal: newCode, time: new Date() });
+            if (!modifiedCells.has(id + '_code')) modifiedCells.set(id + '_code', r.code);
+            else if (newCode === modifiedCells.get(id + '_code')) modifiedCells.delete(id + '_code');
+            r.code = newCode;
+            patchServerRow(r, 'code', newCode);
+            _trackEmployeeEvent(r, ['code']);
+            existingCodes.add(newCode);
+        });
+        updateChangesBadge();
+        Swal.fire({ icon: 'success', title: 'تم', text: 'تم توليد ' + list.length + ' كود', timer: 1500, showConfirmButton: false });
+    }
+
+    // Prompt user for daily value and fill empty cells
+    // يرجع: 'ok' | 'generate' | 'skip' (تجاهل بدون كود) | 'abort' (إلغاء فتح الملف)
     async function checkMissingCodes() {
-        if (!fullDataset.length) { console.log('DEBUG checkMissingCodes: no data'); return; }
+        if (!fullDataset.length) { console.log('DEBUG checkMissingCodes: no data'); return 'ok'; }
         var withCode = fullDataset.filter(r => r.code && String(r.code).trim());
         var withoutCode = fullDataset.filter(r => !r.code || !String(r.code).trim());
         console.log('DEBUG checkMissingCodes: with=' + withCode.length + ' without=' + withoutCode.length);
@@ -7555,8 +7669,26 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         });
         // زر X (أو Esc): إلغاء فتح الملف بالكامل
         if (!result.isConfirmed && result.dismiss !== 'cancel') return 'abort';
-        if (!result.isConfirmed) {
-            // تخطي: تُتجاهل الشحنات التي ليس لها كود ولا تُعرض ولا تُرفع
+        if (result.isConfirmed) {
+            _generateCodesFor(withoutCode);
+            return 'generate';
+        }
+        // تخطي: تحذير وتأكيد قبل تجاهل الشحنات بدون كود
+        var w = await Swal.fire({
+            icon: 'warning',
+            title: 'تنبيه قبل التخطي',
+            html: '<div style="text-align:center;font-size:1.05rem">سيتم <strong>تجاهل ' + withoutCode.length + ' شحنة</strong> ليس لها كود.<br>' +
+                'لن تُعرض هذه الشحنات ولن تُرفع إلى السيرفر.<br><br>هل توافق؟</div>',
+            showCancelButton: true,
+            showDenyButton: true,
+            showCloseButton: true,
+            confirmButtonText: 'موافق، تجاهلها',
+            denyButtonText: 'توليد أكواد بدلاً من ذلك',
+            cancelButtonText: 'إلغاء العملية',
+            confirmButtonColor: '#dc2626',
+            denyButtonColor: '#059669'
+        });
+        if (w.isConfirmed) {
             var keepRows = fullDataset.filter(function(r) { return r.code && String(r.code).trim(); });
             if (!keepRows.length) {
                 Swal.fire({ icon: 'info', title: 'لا توجد شحنات', text: 'كل الشحنات في الملف بدون كود، تم إلغاء فتح الملف.' });
@@ -7565,31 +7697,11 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             fullDataset = keepRows;
             return 'skip';
         }
-        if (result.isConfirmed) {
-            var existingCodes = new Set(fullDataset.map(function(r) { return r.code; }).filter(Boolean));
-            withoutCode.forEach(function(r) {
-                var newCode;
-                do {
-                    var now = new Date();
-                    var dateStr = now.getFullYear().toString().slice(-2) +
-                        (now.getMonth() + 1).toString().padStart(2, '0') +
-                        now.getDate().toString().padStart(2, '0');
-                    var randomStr = Math.random().toString(36).substring(2, 8).toUpperCase();
-                    newCode = 'AR-' + dateStr + '-' + randomStr;
-                } while (existingCodes.has(newCode));
-                var id = r._id.toString();
-                actionHistory.push({ id: parseInt(id), col: 'code', oldVal: r.code, newVal: newCode, time: new Date() });
-                if (!modifiedCells.has(id + '_code')) modifiedCells.set(id + '_code', r.code);
-                else if (newCode === modifiedCells.get(id + '_code')) modifiedCells.delete(id + '_code');
-                r.code = newCode;
-                patchServerRow(r, 'code', newCode);
-                _trackEmployeeEvent(r, ['code']);
-                existingCodes.add(newCode);
-            });
-            updateChangesBadge();
-            Swal.fire({ icon: 'success', title: 'تم', text: 'تم توليد ' + withoutCode.length + ' كود', timer: 1500, showConfirmButton: false });
+        if (w.isDenied) {
+            _generateCodesFor(withoutCode);
             return 'generate';
         }
+        return 'abort';
     }
 
     async function fillDailyColumn() {
