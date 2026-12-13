@@ -2919,6 +2919,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
 
     // State
     let fullDataset = []; let currentDisplayData = []; let modifiedCells = new Map();
+    let _chunkProg = null, _chunkResult = null;
     let actionHistory = [];
     let _pendingSyncFailures = new Set();
     let selectedIds = new Set();
@@ -3104,14 +3105,24 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
     async function _waitSyncProgress(total) {
         const peak = _syncInflight, t0 = Date.now();
-        while (_syncInflight > 0 && Date.now() - t0 < 60000) {
-            const base = 70 + 30 * (peak - _syncInflight) / (peak || 1);
-            // داخل نفس المرحلة يتحرك الشريط تدريجيًا حتى ينتهي الطلب
-            const p = Math.min(98, base + (98 - base) * Math.min(0.5, (Date.now() - t0) / 20000));
-            AppProgress.set(total, total, 'جاري حفظ التغييرات في الخادم...', p);
+        _chunkResult = null;
+        while ((_syncInflight > 0 || _chunkProg) && Date.now() - t0 < 600000) {
+            if (_chunkProg) {
+                // الحذف على دفعات: النسبة حسب الشحنات المحذوفة فعلًا
+                const cp = _chunkProg, p = 2 + 96 * cp.done / (cp.total || 1);
+                AppProgress.set(cp.done, cp.total, cp.label + ' (' + cp.done + ' من ' + cp.total + ')', p);
+            } else {
+                const base = 70 + 30 * (peak - _syncInflight) / (peak || 1);
+                // داخل نفس المرحلة يتحرك الشريط تدريجيًا حتى ينتهي الطلب
+                const p = Math.min(98, base + (98 - base) * Math.min(0.5, (Date.now() - t0) / 20000));
+                AppProgress.set(total, total, 'جاري حفظ التغييرات في الخادم...', p);
+            }
             await new Promise(res => setTimeout(res, 150));
         }
-        AppProgress.set(total, total, 'تم', 100);
+        if (_chunkResult && !_chunkResult.ok) AppProgress.set(total, total, _chunkResult.text, 100);
+        else if (_pendingSyncFailures.size) AppProgress.set(total, total, 'تم مع ' + _pendingSyncFailures.size + ' تغيير لم يُحفظ في الخادم، سيُعاد المحاولة', 100);
+        else AppProgress.set(total, total, _chunkResult ? _chunkResult.text : 'تم الحفظ في الخادم بنجاح', 100);
+        _chunkResult = null;
     }
     // نافذة التقدّم الموحّدة (assets/js/ui-progress.js): أول رسالة = العنوان، والتالية = سطر الخطوة
     function _unifiedLoading(s, msg, pct, cancelFn) {
@@ -5012,13 +5023,18 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const idsToDelete = new Set(selectedIds);
         AppProgress.show({ title: 'جاري حذف الشحنات...', text: 'جاري الحذف من الخادم...' }); AppProgress.set(0, idsToDelete.size, null, 15);
         try {
-            await deleteServerRows(idsToDelete);
+            _chunkResult = null;
+            const _dpoll = setInterval(function () {
+                if (_chunkProg) AppProgress.set(_chunkProg.done, _chunkProg.total, _chunkProg.label + ' (' + _chunkProg.done + ' من ' + _chunkProg.total + ')', 2 + 96 * _chunkProg.done / (_chunkProg.total || 1));
+            }, 150);
+            try { await deleteServerRows(idsToDelete); } finally { clearInterval(_dpoll); }
+            const _dres = _chunkResult; _chunkResult = null;
             AppProgress.set(idsToDelete.size, idsToDelete.size, 'جاري تحديث الجدول...', 70);
             idsToDelete.forEach(id => _deletedRowIds.add(id));
             fullDataset = fullDataset.filter(r => !idsToDelete.has(r._id.toString()));
             buildCaches();
             clearSelection();
-            AppProgress.set(idsToDelete.size, idsToDelete.size, 'تم', 100);
+            AppProgress.set(idsToDelete.size, idsToDelete.size, _dres ? _dres.text : 'تم حذف ' + idsToDelete.size + ' شحنة', 100);
         } finally { AppProgress.hide(); }
         if (!fullDataset.length) {
             // اليومية فرغت بالكامل: صفّر حالتها حتى لا يبقى اسمها في القائمة
@@ -6469,20 +6485,33 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             if (r && r.code) codes.push(r.code);
         });
         if (!codes.length) return;
-        try {
-            const encoded = codes.map(c => encodeURIComponent(String(c))).join(',');
-            const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?%D9%83%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%AD%D9%86%D8%A9=in.(${encoded})`, {
-                method: 'DELETE',
-                headers: SUPABASE_HEADERS
-            });
-            if (!res.ok) {
-                console.warn('فشل حذف من الخادم (رفض من الخادم):', res.status);
-                idSet.forEach(id => _markSyncFailure('delete_' + id));
+        // الحذف على دفعات، ونسبة حقيقية حسب ما تم حذفه فعلًا
+        const DEL_CHUNK = 200;
+        _chunkProg = { done: 0, total: codes.length, label: 'جاري حذف الشحنات من الخادم' };
+        let delDone = 0;
+        for (let off = 0; off < codes.length; off += DEL_CHUNK) {
+            const part = codes.slice(off, off + DEL_CHUNK);
+            try {
+                const encoded = part.map(c => encodeURIComponent(String(c))).join(',');
+                const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?%D9%83%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%AD%D9%86%D8%A9=in.(${encoded})`, {
+                    method: 'DELETE',
+                    headers: SUPABASE_HEADERS
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                delDone = off + part.length;
+                _chunkProg.done = delDone;
+            } catch(e) {
+                console.warn('فشل حذف من الخادم:', e);
+                // كل ما بعد آخر دفعة ناجحة لم يُحذف: يُسجَّل فشله ليعاد لاحقًا
+                const failedCodes = new Set(codes.slice(off));
+                idSet.forEach(id => { const r = fullDataset.find(x => x._id == id); if (r && failedCodes.has(r.code)) _markSyncFailure('delete_' + id); });
+                _chunkResult = { ok: false, text: 'فشل حذف ' + (codes.length - delDone) + ' شحنة من الخادم، حاول مرة أخرى' };
+                _chunkProg = null;
+                return;
             }
-        } catch(e) {
-            console.warn('فشل حذف من الخادم:', e);
-            idSet.forEach(id => _markSyncFailure('delete_' + id));
         }
+        _chunkResult = { ok: true, text: 'تم حذف ' + delDone + ' شحنة من الخادم بنجاح' };
+        _chunkProg = null;
     }
 
     function rowToUploadRecord(row, idx) {
@@ -6601,19 +6630,31 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
 
         // 7. رفع الكل (upsert)
         const uploadAc = new AbortController();
-        showLoading(true, `جاري رفع ${payload.length} شحنة...`, 30, () => uploadAc.abort());
+        showLoading(true, `جاري رفع الشحنات: 0 من ${payload.length}`, 30, () => uploadAc.abort());
         try {
-            const res = await fetch(`${SUPABASE_URL}?on_conflict=كود الشحنة`, {
-                method: 'POST',
-                signal: uploadAc.signal,
-                headers: {
-                    ...SUPABASE_HEADERS,
-                    'Content-Type': 'application/json',
-                    'Prefer': 'resolution=merge-duplicates'
-                },
-                body: JSON.stringify(payload)
-            });
+            // الرفع على دفعات: نسبة حقيقية حسب الشحنات المرفوعة فعلًا، وإيقاف فوري عند أول خطأ
+            const UP_CHUNK = 250;
+            let upDone = 0, upErr = '';
+            for (let off = 0; off < payload.length; off += UP_CHUNK) {
+                const part = payload.slice(off, off + UP_CHUNK);
+                const res = await fetch(`${SUPABASE_URL}?on_conflict=كود الشحنة`, {
+                    method: 'POST',
+                    signal: uploadAc.signal,
+                    headers: {
+                        ...SUPABASE_HEADERS,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'resolution=merge-duplicates'
+                    },
+                    body: JSON.stringify(part)
+                });
+                if (!res.ok) { upErr = await res.text(); break; }
+                upDone = off + part.length;
+                const pct = 30 + Math.round(60 * upDone / payload.length);
+                showLoading(true, `جاري رفع الشحنات: ${upDone} من ${payload.length}`, pct, () => uploadAc.abort());
+            }
+            const res = { ok: !upErr };
             if (res.ok) {
+                showLoading(true, `تم رفع ${payload.length} شحنة بنجاح`, 95);
                 await ccUploadForPayload(payload);
                 _clearAllSyncFailures();
                 updateChangesBadge();
@@ -6629,8 +6670,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     text: `تم رفع ${payload.length} شحنة (${newRows.length} جديدة + ${updateRows.length} محدثة)${generatedCount ? `\nتم توليد ${generatedCount} كود جديد` : ''}`
                 });
             } else {
-                const err = await res.text();
-                Swal.fire({ icon: 'error', title: 'خطأ', text: `فشل الرفع: ${err}` });
+                Swal.fire({ icon: 'error', title: 'فشل الرفع', text: `تم رفع ${upDone} من ${payload.length} شحنة فقط، ثم توقف الرفع بسبب خطأ. حاول مرة أخرى.\n${upErr}` });
             }
         } catch (e) {
             if (e.name === 'AbortError') { showLoading(false); Swal.fire({ icon: 'info', title: 'تم الإلغاء', text: 'تم إلغاء عملية الرفع', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }); return; }
