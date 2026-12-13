@@ -3524,7 +3524,14 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     await sleep(0);
                     console.log('DEBUG handleFile: fullDataset=' + fullDataset.length);
                     try {
-                        showLoading(false); await checkMissingCodes();
+                        showLoading(false);
+                    const _mcAction = await checkMissingCodes();
+                    if (_mcAction === 'abort') {
+                        // إلغاء كامل لفتح الملف
+                        fullDataset = []; currentDisplayData = []; _gateTable = false;
+                        showFileName(''); renderTable();
+                        return;
+                    }
                     // طلب إدخال اليومية ورفع إلى السيرفر
                     // اسم اليومية تلقائيًا: الأكثر تكرارًا في الملف، وإلا آخر يومية مستخدمة
                     var _autoDaily = '', _dcount = {};
@@ -3680,7 +3687,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             showFileName(fileName, 'local');
             console.log('DEBUG reloadFromOriginal: fullDataset=' + fullDataset.length);
             try {
-                applyFilters(); refreshSidebar(); showLoading(false); await checkMissingCodes(); await fillDailyColumn();
+                applyFilters(); refreshSidebar(); showLoading(false);
+                const _mcAction2 = await checkMissingCodes();
+                if (_mcAction2 === 'abort') { fullDataset = []; currentDisplayData = []; _gateTable = false; showFileName(''); renderTable(); return; }
+                await fillDailyColumn();
             } catch(e) {
                 console.error('DEBUG reload dialog error:', e);
                 showLoading(false);
@@ -7528,7 +7538,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         var withCode = fullDataset.filter(r => r.code && String(r.code).trim());
         var withoutCode = fullDataset.filter(r => !r.code || !String(r.code).trim());
         console.log('DEBUG checkMissingCodes: with=' + withCode.length + ' without=' + withoutCode.length);
-        if (!withoutCode.length) return;
+        if (!withoutCode.length) return 'ok';
         var result = await Swal.fire({
             icon: 'info',
             title: 'فحص أكواد الشحنات',
@@ -7538,10 +7548,23 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 '<div style="background:#fee2e2;color:#991b1b;border-radius:12px;padding:12px;margin:8px 0">' +
                 '<strong>' + withoutCode.length + '</strong> شحنة بدون كود</div></div>',
             showCancelButton: true,
+            showCloseButton: true,
             confirmButtonText: 'توليد أكواد للشحنات الفارغة',
             cancelButtonText: 'تخطي',
             confirmButtonColor: '#059669'
         });
+        // زر X (أو Esc): إلغاء فتح الملف بالكامل
+        if (!result.isConfirmed && result.dismiss !== 'cancel') return 'abort';
+        if (!result.isConfirmed) {
+            // تخطي: تُتجاهل الشحنات التي ليس لها كود ولا تُعرض ولا تُرفع
+            var keepRows = fullDataset.filter(function(r) { return r.code && String(r.code).trim(); });
+            if (!keepRows.length) {
+                Swal.fire({ icon: 'info', title: 'لا توجد شحنات', text: 'كل الشحنات في الملف بدون كود، تم إلغاء فتح الملف.' });
+                return 'abort';
+            }
+            fullDataset = keepRows;
+            return 'skip';
+        }
         if (result.isConfirmed) {
             var existingCodes = new Set(fullDataset.map(function(r) { return r.code; }).filter(Boolean));
             withoutCode.forEach(function(r) {
@@ -7565,6 +7588,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             });
             updateChangesBadge();
             Swal.fire({ icon: 'success', title: 'تم', text: 'تم توليد ' + withoutCode.length + ' كود', timer: 1500, showConfirmButton: false });
+            return 'generate';
         }
     }
 
