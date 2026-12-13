@@ -70,7 +70,7 @@
         N.getStatus().then(function (s) {
             status = s;
             if (s.shiftActive) {
-                return ask('إنهاء الوردية', 'تأكيد إنهاء الوردية وإيقاف التتبع؟', 'إنهاء', 'إلغاء').then(function (ok) {
+                return ask('إنهاء الوردية', 'تأكيد إنهاء الوردية وإيقاف التتبع؟', 'إنهاء', 'الغاء').then(function (ok) {
                     if (!ok) return;
                     return N.stopShift().then(function (r) { status = r; render(); });
                 });

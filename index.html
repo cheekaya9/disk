@@ -1101,7 +1101,7 @@
         html.low-perf .d3-tooltip {
             backdrop-filter: none !important;
         }
-        /* إلغاء الحركات والانتقالات الزخرفية بالكامل */
+        /* الغاء الحركات والانتقالات الزخرفية بالكامل */
         html.low-perf .btn-flash-error,
         html.low-perf .btn-flash-success,
         html.low-perf .btn-flash-save,
@@ -1117,7 +1117,7 @@
         html.low-perf .export-option-card {
             transition: none !important;
         }
-        /* إلغاء تأثيرات hover الثقيلة (transform/box-shadow) على الأزرار والبطاقات */
+        /* الغاء تأثيرات hover الثقيلة (transform/box-shadow) على الأزرار والبطاقات */
         html.low-perf .btn:hover,
         html.low-perf .btn-primary:hover,
         html.low-perf .btn-success:hover,
@@ -1126,7 +1126,7 @@
             transform: none !important;
             box-shadow: none !important;
         }
-        /* إلغاء الظلال الثقيلة على النوافذ المنبثقة الكبيرة */
+        /* الغاء الظلال الثقيلة على النوافذ المنبثقة الكبيرة */
         html.low-perf .dashboard-card,
         html.low-perf .error-log-card,
         html.low-perf .export-dialog-card,
@@ -2168,7 +2168,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         <div class="loading-spinner"><div class="spinner-ring"></div></div>
         <div class="loading-text" id="loadingText">جاري التحميل...</div>
         <div class="loading-bar"><div class="loading-bar-fill" id="loadingBarFill"></div></div>
-        <button class="loading-cancel-btn" id="loadingCancelBtn" style="display:none">إلغاء</button>
+        <button class="loading-cancel-btn" id="loadingCancelBtn" style="display:none">الغاء</button>
     </div>
 </div>
 
@@ -2707,7 +2707,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <button class="btn btn-outline-primary btn-sm rounded-pill" onclick="copySelectedRows()">نسخ المحدد</button>
-                    <button class="btn btn-link btn-sm text-primary p-0 text-decoration-none fw-bold" onclick="clearSelection()">إلغاء الكل</button>
+                    <button class="btn btn-link btn-sm text-primary p-0 text-decoration-none fw-bold" onclick="clearSelection()">الغاء الكل</button>
                 </div>
             </div>
             
@@ -2782,7 +2782,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         </div>
         <div id="restoreError" class="login-error"></div>
         <div class="modal-actions">
-            <button class="btn btn-outline-secondary rounded-pill" onclick="closeRestoreModal()">إلغاء</button>
+            <button class="btn btn-outline-secondary rounded-pill" onclick="closeRestoreModal()">الغاء</button>
             <button class="btn btn-primary rounded-pill" id="restoreSubmitBtn" onclick="restoreAccount()">
                 <i class="fas fa-search"></i> استعادة
             </button>
@@ -2807,7 +2807,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         <div style="font-size:0.72rem;color:#64748b">8 أحرف على الأقل، ويجب أن تتطابق الكلمتان.</div>
         <div id="myAccError" class="login-error"></div>
         <div class="modal-actions">
-            <button class="btn btn-outline-secondary rounded-pill" onclick="closeMyAccount()">إلغاء</button>
+            <button class="btn btn-outline-secondary rounded-pill" onclick="closeMyAccount()">الغاء</button>
             <button class="btn btn-primary rounded-pill" id="myAccSaveBtn" onclick="saveMyPassword()"><i class="fas fa-save"></i> حفظ</button>
         </div>
     </div>
@@ -2835,7 +2835,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         </div>
         <div id="addRepError" class="login-error"></div>
         <div class="modal-actions">
-            <button class="btn btn-outline-secondary rounded-pill" onclick="closeAddRepModal()">إلغاء</button>
+            <button class="btn btn-outline-secondary rounded-pill" onclick="closeAddRepModal()">الغاء</button>
             <button class="btn btn-primary rounded-pill" id="addRepSaveBtn" onclick="saveNewRep()">حفظ</button>
         </div>
     </div>
@@ -3171,12 +3171,12 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const cancelBtn = document.getElementById('loadingCancelBtn');
         if (s && typeof cancelFn === 'function') {
             _cancelRequested = false;
-            cancelBtn.style.display = 'inline-block'; cancelBtn.disabled = false; cancelBtn.innerText = 'إلغاء';
+            cancelBtn.style.display = 'inline-block'; cancelBtn.disabled = false; cancelBtn.innerText = 'الغاء';
             const newBtn = cancelBtn.cloneNode(true);
             cancelBtn.parentNode.replaceChild(newBtn, cancelBtn);
             newBtn.addEventListener('click', function() {
-                _cancelRequested = true; this.disabled = true; this.innerText = 'جاري الإلغاء...';
-                document.getElementById('loadingText').innerText = 'جاري إلغاء العملية...';
+                _cancelRequested = true; this.disabled = true; this.innerText = 'جاري الغاء...';
+                document.getElementById('loadingText').innerText = 'جاري الغاء العملية...';
                 cancelFn();
             });
         } else {
@@ -3421,7 +3421,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             width: 720,
             showCancelButton: true,
             confirmButtonText: 'فتح',
-            cancelButtonText: 'إلغاء',
+            cancelButtonText: 'الغاء',
             html: '<div style="text-align:right;direction:rtl">' +
                 '<div style="' + _IMP_HEAD + '">1) ورقة العمل</div>' +
                 '<select id="imp-sheet" style="' + _IMP_SEL + '">' + sheetsHtml + '</select>' +
@@ -3611,7 +3611,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                         showLoading(false);
                     const _mcAction = await checkMissingCodes();
                     if (_mcAction === 'abort') {
-                        // إلغاء كامل لفتح الملف
+                        // الغاء كامل لفتح الملف
                         fullDataset = []; currentDisplayData = []; _gateTable = false;
                         showFileName(''); renderTable();
                         return;
@@ -3632,7 +3632,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                         showCancelButton: true, confirmButtonText: 'رفع إلى السيرفر', cancelButtonText: 'تجاهل',
                         preConfirm: v => { if (!v.trim()) { Swal.showValidationMessage('الرجاء إدخال قيمة'); } }
                     });
-                    _gateTable = false; // تم اختيار اليومية (أو الإلغاء): تظهر البيانات الآن
+                    _gateTable = false; // تم اختيار اليومية (أو الغاء): تظهر البيانات الآن
                     if (dailyConfirmed && dailyVal) {
                         const dailyText = dailyVal.trim();
                         localStorage.setItem('daily_name', dailyText);
@@ -3683,7 +3683,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             const { isConfirmed } = await Swal.fire({
                 title: 'تأكيد',
                 text: 'لديك تعديلات غير محفوظة. إعادة التحميل ستفقدها. هل تريد المتابعة؟',
-                icon: 'warning', showCancelButton: true, confirmButtonText: 'نعم', cancelButtonText: 'إلغاء'
+                icon: 'warning', showCancelButton: true, confirmButtonText: 'نعم', cancelButtonText: 'الغاء'
             });
             if (!isConfirmed) return;
         }
@@ -4712,7 +4712,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
         var bar = document.getElementById('bulkActionBar');
         bar.classList.remove('shake'); void bar.offsetWidth; bar.classList.add('shake');
-        Swal.fire({ toast: true, position: 'top', icon: 'info', title: 'ألغِ تحديد الشحنات أولاً (إلغاء الكل) للانتقال أو استخدام أزرار أخرى', showConfirmButton: false, timer: 2200 });
+        Swal.fire({ toast: true, position: 'top', icon: 'info', title: 'ألغِ تحديد الشحنات أولاً (الغاء الكل) للانتقال أو استخدام أزرار أخرى', showConfirmButton: false, timer: 2200 });
     }, true);
     document.addEventListener('keydown', function(ev) {
         if (ev.key === 'Escape' && document.getElementById('ccPop')) { ccClosePop(); ev.stopPropagation(); return; }
@@ -5067,7 +5067,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 inputPlaceholder: 'أدخل السعر...',
                 showCancelButton: true,
                 confirmButtonText: 'تأكيد',
-                cancelButtonText: 'إلغاء',
+                cancelButtonText: 'الغاء',
                 inputValidator: function(v) { if (!v || isNaN(parseFloat(v))) return 'يرجى إدخال رقم صحيح'; }
             });
             if (!result.isConfirmed) return;
@@ -5122,7 +5122,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
             confirmButtonText: 'تأكيد الحذف',
-            cancelButtonText: 'إلغاء',
+            cancelButtonText: 'الغاء',
             inputValidator: (value) => { if (!value) return 'برجاء إدخال كلمة المرور'; }
         });
         if (!isConfirmed) return;
@@ -5164,15 +5164,15 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             const r = fullDataset.find(x => x._id == id);
             return r && r._archived;
         });
-        const action = allArchived ? 'إلغاء أرشفة' : 'أرشفة';
+        const action = allArchived ? 'الغاء أرشفة' : 'أرشفة';
         const icon = allArchived ? 'info' : 'question';
         Swal.fire({
             title: `${action} الشحنات المختارة؟`,
             text: `${action} ${idsToProcess.size} شحنة`,
             icon: icon,
             showCancelButton: true,
-            confirmButtonText: allArchived ? 'نعم، إلغاء الأرشفة' : 'نعم، أرشفة',
-            cancelButtonText: 'إلغاء'
+            confirmButtonText: allArchived ? 'نعم، الغاء الأرشفة' : 'نعم، أرشفة',
+            cancelButtonText: 'الغاء'
         }).then(async result => {
             if (result.isConfirmed) {
                 const newVal = !allArchived;
@@ -5288,7 +5288,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 html: '<div style="text-align:center;font-size:0.95rem;color:#64748b;">هل تريد إنهاء البرنامج؟</div>',
                 showCancelButton: true,
                 confirmButtonText: 'نعم، إنهاء',
-                cancelButtonText: 'إلغاء',
+                cancelButtonText: 'الغاء',
                 reverseButtons: true,
                 buttonsStyling: false,
                 customClass: {
@@ -5360,7 +5360,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonText: 'نعم، احفظ',
-                cancelButtonText: 'إلغاء',
+                cancelButtonText: 'الغاء',
                 reverseButtons: true
             });
             if (!confirmSave.isConfirmed) return;
@@ -5550,7 +5550,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         } catch(e) {
             if (e.message === 'CANCEL') {
                 showLoading(false);
-                Swal.fire({ icon: 'info', title: 'تم الإلغاء', text: 'تم إلغاء عملية الحفظ', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+                Swal.fire({ icon: 'info', title: 'تم الغاء', text: 'تم الغاء عملية الحفظ', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
                 return;
             }
             throw e;
@@ -5574,7 +5574,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'تصدير',
-            cancelButtonText: 'إلغاء'
+            cancelButtonText: 'الغاء'
         });
 
         if (!confirmExport.isConfirmed) return;
@@ -5649,7 +5649,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'تصدير',
-            cancelButtonText: 'إلغاء'
+            cancelButtonText: 'الغاء'
         });
 
         if (!confirmExport.isConfirmed) return;
@@ -5834,7 +5834,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 <div class="dash-compare-card">
                     <h4><i class="fas fa-truck me-1"></i> مقارنة الأداء</h4>
                     <div class="cmp-main">${deliveryRate}%</div>
-                    <div class="cmp-detail"><span>معدل نجاح:</span> ${deliveryRate}% &nbsp;|&nbsp; <span>إلغاء:</span> ${cancelRate}%</div>
+                    <div class="cmp-detail"><span>معدل نجاح:</span> ${deliveryRate}% &nbsp;|&nbsp; <span>الغاء:</span> ${cancelRate}%</div>
                 </div>
             </div>
             <div class="dash-kpi-modern">${statuses.map(s => {
@@ -5854,7 +5854,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     <div class="perf-bar"><div class="perf-bar-fill" style="width:${deliveryRate}%;background:#10b981;"></div></div>
                 </div>
                 <div class="dash-perf-item">
-                    <div class="perf-label">نسبة الإلغاء</div>
+                    <div class="perf-label">نسبة الغاء</div>
                     <div class="perf-value" style="color:#ef4444;">${cancelRate}%</div>
                     <div class="perf-bar"><div class="perf-bar-fill" style="width:${cancelRate}%;background:#ef4444;"></div></div>
                 </div>
@@ -6697,7 +6697,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 icon: 'question', title: 'اليومية',
                 text: `${emptyDailyIndices.length} شحنة بدون قيمة في عمود اليومية. أدخل اسم اليومية لتعبئتها تلقائياً:`,
                 input: 'text', inputPlaceholder: 'مثال: اليومية الأولى',
-                showCancelButton: true, confirmButtonText: 'تطبيق', cancelButtonText: 'إلغاء',
+                showCancelButton: true, confirmButtonText: 'تطبيق', cancelButtonText: 'الغاء',
                 preConfirm: v => { if (!normalize(v)) { Swal.showValidationMessage('الرجاء إدخال قيمة'); } }
             });
             if (!isConfirmed) return;
@@ -6724,7 +6724,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 existingCodes = new Set((data || []).map(d => normalize(d["كود الشحنة"] || "")));
             }
         } catch(e) {
-            if (e.name === 'AbortError') { showLoading(false); Swal.fire({ icon: 'info', title: 'تم الإلغاء', text: 'تم إلغاء عملية الرفع', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }); return; }
+            if (e.name === 'AbortError') { showLoading(false); Swal.fire({ icon: 'info', title: 'تم الغاء', text: 'تم الغاء عملية الرفع', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }); return; }
             /* ignore; treat all as new */
         }
         if (_cancelRequested) { showLoading(false); return; }
@@ -6783,7 +6783,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 Swal.fire({ icon: 'error', title: 'فشل الرفع', text: `تم رفع ${upDone} من ${payload.length} شحنة فقط، ثم توقف الرفع بسبب خطأ. حاول مرة أخرى.\n${upErr}` });
             }
         } catch (e) {
-            if (e.name === 'AbortError') { showLoading(false); Swal.fire({ icon: 'info', title: 'تم الإلغاء', text: 'تم إلغاء عملية الرفع', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }); return; }
+            if (e.name === 'AbortError') { showLoading(false); Swal.fire({ icon: 'info', title: 'تم الغاء', text: 'تم الغاء عملية الرفع', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }); return; }
             Swal.fire({ icon: 'error', title: 'خطأ في الاتصال', text: String(e) });
         } finally {
             showLoading(false);
@@ -7157,7 +7157,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 inputPlaceholder: 'أدخل السعر...',
                 showCancelButton: true,
                 confirmButtonText: 'تأكيد',
-                cancelButtonText: 'إلغاء',
+                cancelButtonText: 'الغاء',
                 inputValidator: function(v) { if (!v || isNaN(parseFloat(v))) return 'يرجى إدخال رقم صحيح'; }
             });
             if (!result.isConfirmed) { this.value = ''; return; }
@@ -7644,7 +7644,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
 
     // Prompt user for daily value and fill empty cells
-    // يرجع: 'ok' | 'generate' | 'skip' (تجاهل بدون كود) | 'abort' (إلغاء فتح الملف)
+    // يرجع: 'ok' | 'generate' | 'skip' (تجاهل بدون كود) | 'abort' (الغاء فتح الملف)
     async function checkMissingCodes() {
         if (!fullDataset.length) { console.log('DEBUG checkMissingCodes: no data'); return 'ok'; }
         var withCode = fullDataset.filter(r => r.code && String(r.code).trim());
@@ -7665,7 +7665,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             cancelButtonText: 'تخطي',
             confirmButtonColor: '#059669'
         });
-        // زر X (أو Esc): إلغاء فتح الملف بالكامل
+        // زر X (أو Esc): الغاء فتح الملف بالكامل
         if (!result.isConfirmed && result.dismiss !== 'cancel') return 'abort';
         if (result.isConfirmed) {
             _generateCodesFor(withoutCode);
@@ -7682,14 +7682,14 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             showCloseButton: true,
             confirmButtonText: 'موافق، تجاهلها',
             denyButtonText: 'توليد أكواد بدلاً من ذلك',
-            cancelButtonText: 'إلغاء العملية',
+            cancelButtonText: 'الغاء العملية',
             confirmButtonColor: '#dc2626',
             denyButtonColor: '#059669'
         });
         if (w.isConfirmed) {
             var keepRows = fullDataset.filter(function(r) { return r.code && String(r.code).trim(); });
             if (!keepRows.length) {
-                Swal.fire({ icon: 'info', title: 'لا توجد شحنات', text: 'كل الشحنات في الملف بدون كود، تم إلغاء فتح الملف.' });
+                Swal.fire({ icon: 'info', title: 'لا توجد شحنات', text: 'كل الشحنات في الملف بدون كود، تم الغاء فتح الملف.' });
                 return 'abort';
             }
             fullDataset = keepRows;
@@ -8468,7 +8468,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'تسجيل الخروج',
-            cancelButtonText: 'إلغاء'
+            cancelButtonText: 'الغاء'
         }).then(res => {
             if (res.isConfirmed) {
                 signOutSession();
@@ -8514,7 +8514,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             return { access_token: _session.access_token, exp: _sessionAt + 55 * 60 * 1000, uid: currentUser.id, email: currentUser.phone ? phoneToEmail(currentUser.phone) : (currentUser.username || '') };
         },
         ask: async function(o) {
-            var r = await Swal.fire({ icon: o.danger ? 'warning' : 'question', title: o.title, html: o.html, showCancelButton: true, confirmButtonText: o.ok || 'موافق', cancelButtonText: o.no || 'إلغاء', reverseButtons: true, focusCancel: true });
+            var r = await Swal.fire({ icon: o.danger ? 'warning' : 'question', title: o.title, html: o.html, showCancelButton: true, confirmButtonText: o.ok || 'موافق', cancelButtonText: o.no || 'الغاء', reverseButtons: true, focusCancel: true });
             return !!r.isConfirmed;
         },
         skipGuard: function() { return !!window.__zoneSkip; },
@@ -8824,7 +8824,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'حذف',
-            cancelButtonText: 'إلغاء',
+            cancelButtonText: 'الغاء',
             confirmButtonColor: '#ef4444'
         }).then(function(res) {
             if (res.isConfirmed) {
@@ -8843,11 +8843,11 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
 
     function toggleApprove(id, approve) {
-        AppProgress.task(approve ? 'جاري تفعيل الحساب...' : 'جاري إلغاء تفعيل الحساب...', 'جاري الحفظ...', function() {
+        AppProgress.task(approve ? 'جاري تفعيل الحساب...' : 'جاري الغاء تفعيل الحساب...', 'جاري الحفظ...', function() {
             return usersAdmin({ action: 'approve', id: id, approved: approve });
         }).then(function() {
             fetchAccounts(true);
-            Swal.fire({ icon: 'success', title: 'تم', text: approve ? 'تم تفعيل الحساب' : 'تم إلغاء تفعيل الحساب', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
+            Swal.fire({ icon: 'success', title: 'تم', text: approve ? 'تم تفعيل الحساب' : 'تم الغاء تفعيل الحساب', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 });
         }).catch(function(err) {
             Swal.fire({ icon: 'error', title: 'خطأ', text: err.message });
         });
@@ -9404,7 +9404,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         var ids = targetRows.map(function(tr) { return tr.getAttribute('data-id'); }).filter(function(id) { return id !== srcId; });
         if (!ids.length) return;
         if (ids.length > 200) {
-            var ok = await Swal.fire({ icon: 'question', title: 'تكرار القيمة', text: 'سيتم تكرار القيمة في ' + ids.length + ' صف. متابعة؟', showCancelButton: true, confirmButtonText: 'نعم', cancelButtonText: 'إلغاء' });
+            var ok = await Swal.fire({ icon: 'question', title: 'تكرار القيمة', text: 'سيتم تكرار القيمة في ' + ids.length + ' صف. متابعة؟', showCancelButton: true, confirmButtonText: 'نعم', cancelButtonText: 'الغاء' });
             if (!ok.isConfirmed) return;
         }
         _fillBatch = true;

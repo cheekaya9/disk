@@ -274,7 +274,7 @@
             html: html,
             showConfirmButton: false,
             showCancelButton: true,
-            cancelButtonText: 'إلغاء',
+            cancelButtonText: 'الغاء',
             didOpen: function (pop) {
                 function on(id, fn) { var b = pop.querySelector('#' + id); if (b) b.onclick = function () { Swal.close(); fn(); }; }
                 on('adrG', function () { openUrl(googleUrl(p)); });

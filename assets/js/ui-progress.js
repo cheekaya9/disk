@@ -32,13 +32,13 @@
         el.setAttribute('role', 'alertdialog');
         el.setAttribute('aria-live', 'polite');
         el.innerHTML = '<div class="ap-card"><h3 class="ap-title"></h3><div class="ap-track"><div class="ap-fill"></div></div>' +
-            '<div class="ap-text"></div><div class="ap-count"></div><button type="button" class="ap-cancel">إلغاء</button></div>';
+            '<div class="ap-text"></div><div class="ap-count"></div><button type="button" class="ap-cancel">الغاء</button></div>';
         (document.body || document.documentElement).appendChild(el);
         titleEl = el.querySelector('.ap-title'); fillEl = el.querySelector('.ap-fill');
         textEl = el.querySelector('.ap-text'); countEl = el.querySelector('.ap-count'); cxEl = el.querySelector('.ap-cancel');
         cxEl.addEventListener('click', function () {
             if (typeof cancelFn !== 'function') return;
-            cxEl.disabled = true; cxEl.textContent = 'جاري الإلغاء...'; textEl.textContent = 'جاري إلغاء العملية...';
+            cxEl.disabled = true; cxEl.textContent = 'جاري الغاء...'; textEl.textContent = 'جاري الغاء العملية...';
             try { cancelFn(); } catch (e) {}
         });
     }
@@ -59,7 +59,7 @@
             textEl.textContent = o.text || 'جاري البدء...';
             countEl.textContent = '0%'; fillEl.style.width = '0%';
             cancelFn = typeof o.onCancel === 'function' ? o.onCancel : null;
-            cxEl.disabled = false; cxEl.textContent = 'إلغاء'; cxEl.style.display = cancelFn ? 'inline-block' : 'none';
+            cxEl.disabled = false; cxEl.textContent = 'الغاء'; cxEl.style.display = cancelFn ? 'inline-block' : 'none';
             el.classList.toggle('ap-dark', isDark());
             el.style.display = 'flex'; open = true;
         },
@@ -76,11 +76,11 @@
             fillEl.style.width = p + '%'; countEl.textContent = p + '% (' + done + ' / ' + total + ')';
             if (text !== undefined && text !== null) textEl.textContent = text;
         },
-        // إظهار/إخفاء زر الإلغاء أثناء العملية (fn = null يخفيه)
+        // إظهار/إخفاء زر الغاء أثناء العملية (fn = null يخفيه)
         setCancel: function (fn) {
             if (!el) return;
             cancelFn = typeof fn === 'function' ? fn : null;
-            cxEl.disabled = false; cxEl.textContent = 'إلغاء'; cxEl.style.display = cancelFn ? 'inline-block' : 'none';
+            cxEl.disabled = false; cxEl.textContent = 'الغاء'; cxEl.style.display = cancelFn ? 'inline-block' : 'none';
         },
         // عملية واحدة بطلب واحد (حفظ حساب / حذف ...): شريط يتقدّم تدريجيًا ثم يكتمل عند الانتهاء، ويرمي الخطأ كما هو
         task: function (title, text, fn) {

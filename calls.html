@@ -194,7 +194,7 @@ async function load(){
 }
 function confirmDelete(rep){
   var ov=document.createElement('div');ov.className='ov';
-  ov.innerHTML='<div class="dlg"><h3>تأكيد حذف سجل المكالمات</h3><p>هل أنت متأكد من حذف جميع سجلات مكالمات المندوب <b style="color:#ef4444">'+esc(rep)+'</b> نهائياً؟</p><p class="s">يشمل الحذف كل السجلات المحفوظة له وليس الفترة المعروضة فقط، ولا يمكن التراجع بعد التنفيذ.</p><div class="ac"><button type="button" id="dc">إلغاء</button><button type="button" class="dn" id="dk"><i class="fas fa-trash"></i> تأكيد الحذف</button></div></div>';
+  ov.innerHTML='<div class="dlg"><h3>تأكيد حذف سجل المكالمات</h3><p>هل أنت متأكد من حذف جميع سجلات مكالمات المندوب <b style="color:#ef4444">'+esc(rep)+'</b> نهائياً؟</p><p class="s">يشمل الحذف كل السجلات المحفوظة له وليس الفترة المعروضة فقط، ولا يمكن التراجع بعد التنفيذ.</p><div class="ac"><button type="button" id="dc">الغاء</button><button type="button" class="dn" id="dk"><i class="fas fa-trash"></i> تأكيد الحذف</button></div></div>';
   document.body.appendChild(ov);
   ov.querySelector('#dc').onclick=function(){ov.remove()};
   ov.onclick=function(e){if(e.target===ov)ov.remove()};

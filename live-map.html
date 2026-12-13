@@ -709,7 +709,7 @@
             const r = await Swal.fire({
                 icon: 'warning', title: 'حذف سجل المسارات',
                 html: 'هل أنت متأكد من حذف جميع مسارات وإحداثيات المندوب <b>' + escH(name) + '</b> نهائياً؟<br><small>لا يمكن التراجع عن هذا الإجراء.</small>',
-                showCancelButton: true, confirmButtonText: 'تأكيد الحذف', cancelButtonText: 'إلغاء', confirmButtonColor: '#ef4444'
+                showCancelButton: true, confirmButtonText: 'تأكيد الحذف', cancelButtonText: 'الغاء', confirmButtonColor: '#ef4444'
             });
             if (!r.isConfirmed) return;
             const res = await supabaseClient.from('rep_locations').delete().eq('rep_name', name);
