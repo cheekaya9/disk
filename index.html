@@ -5163,6 +5163,34 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         Swal.fire('تم الحذف', `تم حذف ${idsToDelete.size} شحنة بنجاح`, 'success');
     }
 
+    // حفظ الأرشفة على الخادم على دفعات صغيرة مع إعادة المحاولة، لأن إرسال آلاف الطلبات دفعة واحدة كان يفشل بصمت لبعض الشحنات
+    async function _archiveOneOnServer(r, val) {
+        if (!_dataFromServer) return true;
+        if (!r.code) return false;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            try {
+                const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?%D9%83%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%AD%D9%86%D8%A9=eq.${encodeURIComponent(String(r.code))}`, {
+                    method: 'PATCH',
+                    headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'return=minimal' }),
+                    body: JSON.stringify({ 'ارشيف': val })
+                });
+                if (res.ok) return true;
+            } catch (e) { /* إعادة المحاولة */ }
+            await new Promise(function (res) { setTimeout(res, 400 * attempt); });
+        }
+        return false;
+    }
+    async function _archiveRowsOnServer(rows, val) {
+        const failed = [];
+        const CHUNK = 20;
+        for (let i = 0; i < rows.length; i += CHUNK) {
+            const part = rows.slice(i, i + CHUNK);
+            const oks = await Promise.all(part.map(function (r) { return _archiveOneOnServer(r, val); }));
+            oks.forEach(function (ok, j) { if (!ok) failed.push(part[j]); });
+        }
+        return failed;
+    }
+
     function bulkArchiveSelected() {
         const idsToProcess = new Set(selectedIds);
         const allArchived = [...idsToProcess].every(id => {
@@ -5181,26 +5209,36 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         }).then(async result => {
             if (result.isConfirmed) {
                 const newVal = !allArchived;
-                const patchPromises = [];
+                const archiveRows = [];
                 await _bulkWithProgress(Array.from(idsToProcess), id => {
                     const r = fullDataset.find(x => x._id == id);
                     if (r) {
                         r._archived = newVal;
-                        patchPromises.push(patchServerRow(r, 'archived', newVal ? 'true' : 'false'));
+                        archiveRows.push(r);
                         const tr = document.querySelector(`tr[data-id="${id}"]`);
                         if (tr) tr.classList.toggle('row-archived', newVal);
                     }
                 }, 'جاري ' + action + ' الشحنات...');
                 clearSelection();
                 _statsCache = null;
+                AppProgress.show({ title: 'جاري حفظ ' + action + ' على الخادم...', text: 'لا تغلق الصفحة' });
+                let failedRows = [];
+                try { failedRows = await _archiveRowsOnServer(archiveRows, newVal); }
+                finally { AppProgress.hide(); }
+                // الشحنات التي لم تُحفظ على الخادم ترجع لحالتها الأصلية حتى لا تبدو مؤرشفة محلياً فقط
+                failedRows.forEach(function (r) { r._archived = !newVal; });
                 applyFilters();
                 refreshSidebar();
                 updateChangesBadge();
                 updateDailyFilterColor();
                 _updateArchiveBtnStyle();
-                Swal.fire({ icon: 'success', title: `تم ${action} ${idsToProcess.size} شحنة`, timer: 1500, showConfirmButton: false });
-                await Promise.all(patchPromises);
                 await fetchDailyFilterValues(true);
+                const okCount = archiveRows.length - failedRows.length;
+                if (failedRows.length) {
+                    Swal.fire({ icon: 'warning', title: `تم ${action} ${okCount} شحنة`, text: `فشل حفظ ${failedRows.length} شحنة على الخادم. أعد اختيارها وكرر ${action}`, confirmButtonText: 'حسناً' });
+                } else {
+                    Swal.fire({ icon: 'success', title: `تم ${action} ${okCount} شحنة`, timer: 1500, showConfirmButton: false });
+                }
             }
         });
     }
