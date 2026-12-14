@@ -1,0 +1,61 @@
+/* تحسين الوضع الداكن: ألوان وخطوط وبطاقات. لا يغيّر أي سلوك أو بيانات. */
+body[data-bs-theme="dark"] {
+    --dk-bg: #0a0f1c; --dk-surface: #101827; --dk-raised: #151f33; --dk-line: rgba(148,163,184,.16);
+    --dk-text: #eaf0f9; --dk-text-2: #a9b6ca; --dk-text-3: #7f8da3; --dk-accent: #60a5fa;
+    background: radial-gradient(1200px 500px at 85% -10%, rgba(37,99,235,.10), transparent 60%), var(--dk-bg);
+    color: var(--dk-text);
+    line-height: 1.6; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+/* البطاقات الإحصائية */
+body[data-bs-theme="dark"] .toolbar-stat-card:not(.active) {
+    background: linear-gradient(180deg, #152033 0%, #111a2b 100%);
+    border: 1px solid var(--dk-line); border-radius: 14px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.04) inset, 0 6px 16px -8px rgba(0,0,0,.6);
+    transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+body[data-bs-theme="dark"] .toolbar-stat-card:not(.active):hover {
+    background: linear-gradient(180deg, #19263c 0%, #131e31 100%);
+    border-color: rgba(96,165,250,.45); transform: translateY(-1px);
+    box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 10px 22px -10px rgba(37,99,235,.45);
+}
+body[data-bs-theme="dark"] .toolbar-stat-label { color: var(--dk-text-2); font-size: .74rem; letter-spacing: .1px; }
+body[data-bs-theme="dark"] .toolbar-stat-value { color: #fff !important; font-size: 1.2rem; font-weight: 800; }
+/* اللوحات */
+body[data-bs-theme="dark"] .sender-filter-sidebar,
+body[data-bs-theme="dark"] .tab-bar {
+    background: var(--dk-surface); border: 1px solid var(--dk-line); border-radius: 18px;
+    box-shadow: 0 1px 0 rgba(255,255,255,.035) inset, 0 14px 30px -18px rgba(0,0,0,.7);
+}
+/* الجدول */
+body[data-bs-theme="dark"] .data-table th {
+    background: #0d1524; color: #b8c5d9; font-weight: 700; font-size: .82rem;
+    border-bottom: 1px solid rgba(96,165,250,.28); box-shadow: 0 6px 10px -8px rgba(0,0,0,.7);
+}
+body[data-bs-theme="dark"] .data-table tbody { background: var(--dk-surface); }
+body[data-bs-theme="dark"] .data-table td { color: var(--dk-text); border-color: rgba(148,163,184,.09); font-variant-numeric: tabular-nums; }
+body[data-bs-theme="dark"] .data-table tbody tr:nth-child(even) td { background: #131c2e; }
+body[data-bs-theme="dark"] .data-table tbody tr:hover td { background: rgba(59,130,246,.12); }
+body[data-bs-theme="dark"] .data-table td[data-col="amount"] { color: #7ee2b8; font-weight: 700; }
+body[data-bs-theme="dark"] .data-table td[data-col="phone"] { color: var(--dk-text-2); }
+body[data-bs-theme="dark"] .data-table td:focus { outline: 2px solid var(--dk-accent); outline-offset: -2px; background: rgba(59,130,246,.16); }
+/* زر المندوب: أهدأ من البرتقالي الصارخ */
+body[data-bs-theme="dark"] .row-assign-btn {
+    background: rgba(245,158,11,.14); color: #fcd34d; border: 1px solid rgba(245,158,11,.38);
+    font-weight: 700; border-radius: 999px;
+}
+body[data-bs-theme="dark"] .row-assign-btn:hover { background: rgba(245,158,11,.26); }
+/* الحقول والأزرار */
+body[data-bs-theme="dark"] .form-control, body[data-bs-theme="dark"] .form-select {
+    background-color: #0b1220; border-color: rgba(148,163,184,.22); color: var(--dk-text); border-radius: 12px;
+}
+body[data-bs-theme="dark"] .form-control::placeholder { color: var(--dk-text-3); }
+body[data-bs-theme="dark"] .form-control:focus, body[data-bs-theme="dark"] .form-select:focus {
+    border-color: var(--dk-accent); box-shadow: 0 0 0 3px rgba(96,165,250,.22);
+}
+body[data-bs-theme="dark"] .btn { font-weight: 700; }
+/* شريط التمرير */
+body[data-bs-theme="dark"] ::-webkit-scrollbar { width: 10px; height: 10px; }
+body[data-bs-theme="dark"] ::-webkit-scrollbar-thumb { background: #2a3850; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+body[data-bs-theme="dark"] ::-webkit-scrollbar-thumb:hover { background: #3a4d6b; background-clip: padding-box; border: 2px solid transparent; }
+body[data-bs-theme="dark"] ::-webkit-scrollbar-track { background: transparent; }
+body[data-bs-theme="dark"] .toolbar-stat-card.active { border-radius: 14px; box-shadow: 0 10px 24px -10px rgba(37,99,235,.7); }
