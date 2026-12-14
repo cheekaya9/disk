@@ -8638,6 +8638,19 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         return _repAccountsInFlight;
     }
 
+    // نبضة الحضور: تسجّل آخر ظهور للحساب الحالي كل دقيقة أثناء فتح الصفحة (تظهر للمدير في إدارة الحسابات)
+    (function touchPresence() {
+        function go() {
+            try {
+                if (document.visibilityState !== 'hidden' && SUPABASE_HEADERS['Authorization']) {
+                    fetch(SUPABASE_BASE + '/rest/v1/rpc/touch_last_seen', { method: 'POST', headers: SUPABASE_HEADERS, body: '{}' }).catch(function () {});
+                }
+            } catch (e) {}
+        }
+        setInterval(go, 60000);
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') go(); });
+        go();
+    })();
     // الاتصال: متصل = آخر ظهور خلال 5 دقائق (للمدير فقط)
     var ONLINE_WINDOW_MS = 5 * 60 * 1000;
     function presenceInfo(u) {
@@ -8704,7 +8717,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     (canDeleteAccounts() ? '<button type="button" class="qa-act bad" data-action="delete" data-id="' + uid + '" title="حذف الحساب نهائياً"><i class="fas fa-trash"></i></button>' : '');
             }
             return '<div class="qa-card' + (approved ? '' : ' off') + '"><div><div class="qa-top"><h4 class="qa-name">' + escapeHtml(u.username || '') + (isSelf ? ' <small>(أنت)</small>' : '') + '</h4><span class="qa-role" style="color:' + (ACC_ROLE_COLOR[u.role] || '#64748b') + '">' + (ROLE_NAMES[u.role] || escapeHtml(u.role || '')) + '</span></div>' +
-                '<div class="qa-meta"><span dir="ltr">' + escapeHtml(u.phone || '') + '</span><span aria-hidden="true">·</span><span>' + d + '</span></div></div><div class="qa-acts">' + acts + '</div></div>';
+                '<div class="qa-meta"><span dir="ltr">' + escapeHtml(u.phone || '') + '</span><span aria-hidden="true">·</span><span>' + d + '</span></div>' +
+                '<div class="acc-presence' + (presenceInfo(u).online ? ' online' : '') + '">' + presenceInfo(u).text + '</div></div><div class="qa-acts">' + acts + '</div></div>';
         }).join('');
     }
     var _accountsLoaded = false, _accountsFetchedAt = 0, _accountsInFlight = null, _accountsLastSig = '';
@@ -8716,7 +8730,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         if (!_accountsLoaded) grid.innerHTML = '<div class="qa-empty">جاري تحميل الحسابات...</div>';
         _accountsInFlight = (async function() {
             try {
-                var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=id,username,phone,email,role,approved,tracking_enabled,created_at&order=created_at.desc', { headers: SUPABASE_HEADERS });
+                var res = await fetch(SUPABASE_BASE + '/rest/v1/users?select=id,username,phone,email,role,approved,tracking_enabled,created_at,last_seen&order=created_at.desc', { headers: SUPABASE_HEADERS });
                 if (!res.ok) throw new Error('فشل تحميل الحسابات');
                 var users = await res.json();
                 _accountsFetchedAt = Date.now();
