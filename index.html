@@ -5191,6 +5191,33 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         return failed;
     }
 
+    // فشل الأرشفة لا يمر بصمت: تنبيه واضح بعدد الشحنات مع «إعادة المحاولة للفاشلة» أو «تجاهل»
+    async function _handleArchiveFailures(failed, newVal, action, okCount) {
+        const res = await Swal.fire({
+            icon: 'error',
+            title: 'فشل حفظ ' + failed.length + ' شحنة على السيرفر',
+            html: 'تم ' + action + ' ' + okCount + ' شحنة بنجاح.<br>الشحنات الباقية عادت إلى «نشطة» على الجهاز ولم تُحفظ.',
+            showCancelButton: true,
+            confirmButtonText: 'إعادة المحاولة للفاشلة',
+            cancelButtonText: 'تجاهل',
+            allowOutsideClick: false
+        });
+        if (!res.isConfirmed) return;
+        let still = [];
+        AppProgress.show({ title: 'جاري إعادة ' + action + ' الشحنات الفاشلة...', text: 'لا تغلق الصفحة' });
+        try { still = await _archiveRowsOnServer(failed, newVal); }
+        finally { AppProgress.hide(); }
+        failed.forEach(function (r) { r._archived = still.indexOf(r) >= 0 ? !newVal : newVal; });
+        applyFilters();
+        refreshSidebar();
+        updateChangesBadge();
+        updateDailyFilterColor();
+        _updateArchiveBtnStyle();
+        await fetchDailyFilterValues(true);
+        if (still.length) await _handleArchiveFailures(still, newVal, action, failed.length - still.length);
+        else Swal.fire({ icon: 'success', title: 'تم ' + action + ' الشحنات الفاشلة بعد إعادة المحاولة', timer: 1800, showConfirmButton: false });
+    }
+
     function bulkArchiveSelected() {
         const idsToProcess = new Set(selectedIds);
         const allArchived = [...idsToProcess].every(id => {
@@ -5235,7 +5262,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 await fetchDailyFilterValues(true);
                 const okCount = archiveRows.length - failedRows.length;
                 if (failedRows.length) {
-                    Swal.fire({ icon: 'warning', title: `تم ${action} ${okCount} شحنة`, text: `فشل حفظ ${failedRows.length} شحنة على الخادم. أعد اختيارها وكرر ${action}`, confirmButtonText: 'حسناً' });
+                    await _handleArchiveFailures(failedRows, newVal, action, okCount);
                 } else {
                     Swal.fire({ icon: 'success', title: `تم ${action} ${okCount} شحنة`, timer: 1500, showConfirmButton: false });
                 }
@@ -5961,7 +5988,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const PAGE_SIZE = 1000;
         let allRows = [];
         const firstRes = await fetch(`${baseUrl}&limit=${PAGE_SIZE}&offset=0`, { headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'count=exact' }) });
-        if (!firstRes.ok) return [];
+        if (!firstRes.ok) throw new Error('HTTP ' + firstRes.status);
         const firstRows = await firstRes.json();
         if (!firstRows || !firstRows.length) return [];
         allRows = firstRows;
@@ -6027,7 +6054,11 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const CONCURRENCY = 4;
         for (let i = 0; i < toFetch.length; i += CONCURRENCY) {
             const batch = toFetch.slice(i, i + CONCURRENCY);
-            const settled = await Promise.all(batch.map(d => _fetchSingleDaily(d).catch(() => [])));
+            const settled = await Promise.all(batch.map(d => _fetchSingleDaily(d).catch(e => {
+                console.warn('فشل تحميل يومية للوحة:', d, e);
+                reportFailure('dash-daily', 'تعذّر تحميل بيانات بعض اليوميات', 'الأرقام في اللوحة قد تكون ناقصة. أعد تحميل اللوحة', null);
+                return [];
+            })));
             settled.forEach(rows => { if (rows && rows.length) result.push(...rows); });
         }
         return result;
@@ -6572,25 +6603,40 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             _updateUploadBtnFlash();
         }
     }
-    var _syncWarned = false;
-    function _updateUploadBtnFlash() {
-        // no upload button any more: tell the user once, and failed edits are retried automatically (see below)
-        var n = _pendingSyncFailures.size;
-        if (n && !_syncWarned) {
-            _syncWarned = true;
-            Swal.fire({ toast: true, position: 'top', icon: 'warning', title: 'تعذّر حفظ تعديل على السيرفر، ستتم إعادة المحاولة تلقائياً', showConfirmButton: false, timer: 3500 });
-        }
-        if (!n) _syncWarned = false;
-        syncChipRender();
+    // ===== تنبيه الفشل: لا يحدث فشل بصمت. كل فشل يظهر تنبيهاً واضحاً مع زر «إعادة المحاولة» =====
+    var _failOpen = {};
+    function reportFailure(key, title, text, onRetry) {
+        if (_failOpen[key]) return; // تنبيه مفتوح لنفس الفشل: لا تكرار
+        _failOpen[key] = true;
+        Swal.fire({
+            toast: true, position: 'top-end', icon: 'error', title: title, text: text || '',
+            showCloseButton: true, showConfirmButton: !!onRetry,
+            confirmButtonText: 'إعادة المحاولة', timer: undefined
+        }).then(function (r) {
+            _failOpen[key] = false;
+            if (r && r.isConfirmed && onRetry) onRetry();
+        });
     }
-    setInterval(function() {
-        if (!_pendingSyncFailures.size || !_dataFromServer) return;
+    var _failedDeleteCodes = new Set();
+    function retryPendingEdits() {
+        if (!_dataFromServer) return;
         Array.from(_pendingSyncFailures).forEach(function(key) {
+            if (key.indexOf('delete_') === 0) return; // الحذف له مسار إعادة خاص
             var i = key.indexOf('_'), id = key.slice(0, i), col = key.slice(i + 1);
             var row = fullDataset.find(function(x) { return String(x._id) === id; });
             if (!row) { _pendingSyncFailures.delete(key); return; }
             patchServerRow(row, col, row[col]);
         });
+    }
+    function _updateUploadBtnFlash() {
+        var n = _pendingSyncFailures.size;
+        var editFails = Array.from(_pendingSyncFailures).filter(function(k) { return k.indexOf('delete_') !== 0; }).length;
+        if (editFails) reportFailure('sync', 'تعذّر حفظ ' + editFails + ' تعديل على السيرفر', 'تتم إعادة المحاولة تلقائياً. يمكنك الضغط الآن لإعادتها فوراً', retryPendingEdits);
+        syncChipRender();
+    }
+    setInterval(function() {
+        if (!_pendingSyncFailures.size) return;
+        retryPendingEdits();
     }, 15000);
 
     async function patchServerRow(r, col, value) {
@@ -6656,14 +6702,32 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 console.warn('فشل حذف من الخادم:', e);
                 // كل ما بعد آخر دفعة ناجحة لم يُحذف: يُسجَّل فشله ليعاد لاحقًا
                 const failedCodes = new Set(codes.slice(off));
-                idSet.forEach(id => { const r = fullDataset.find(x => x._id == id); if (r && failedCodes.has(r.code)) _markSyncFailure('delete_' + id); });
+                failedCodes.forEach(c => { _failedDeleteCodes.add(String(c)); _markSyncFailure('delete_' + c); });
                 _chunkResult = { ok: false, text: 'فشل حذف ' + (codes.length - delDone) + ' شحنة من الخادم، حاول مرة أخرى' };
                 _chunkProg = null;
+                reportFailure('delete', 'فشل حذف ' + failedCodes.size + ' شحنة من السيرفر', 'ما زالت موجودة على السيرفر. اضغط لإعادة الحذف', retryFailedDeletes);
                 return;
             }
         }
         _chunkResult = { ok: true, text: 'تم حذف ' + delDone + ' شحنة من الخادم بنجاح' };
         _chunkProg = null;
+    }
+    async function retryFailedDeletes() {
+        const codes = Array.from(_failedDeleteCodes);
+        if (!codes.length) return;
+        let failed = [];
+        for (let off = 0; off < codes.length; off += 200) {
+            const part = codes.slice(off, off + 200);
+            try {
+                const encoded = part.map(c => encodeURIComponent(String(c))).join(',');
+                const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?%D9%83%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%AD%D9%86%D8%A9=in.(${encoded})`, { method: 'DELETE', headers: SUPABASE_HEADERS });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                part.forEach(c => { _failedDeleteCodes.delete(String(c)); _pendingSyncFailures.delete('delete_' + c); });
+            } catch (e) { failed = failed.concat(part); }
+        }
+        syncChipRender();
+        if (failed.length) reportFailure('delete', 'ما زال ' + failed.length + ' شحنة موجودة على السيرفر', 'اضغط لإعادة الحذف', retryFailedDeletes);
+        else Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'تم حذف الشحنات المتبقية من السيرفر', showConfirmButton: false, timer: 2500 });
     }
 
     function rowToUploadRecord(row, idx) {
@@ -9188,6 +9252,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 _renderDailyFilterSelect();
             } catch(e) {
                 console.warn('Failed to fetch daily filter values:', e);
+                reportFailure('daily-list', 'تعذّر تحميل قائمة اليوميات', 'تحقق من الاتصال بالإنترنت ثم أعد المحاولة', function () { fetchDailyFilterValues(true); });
             } finally {
                 _dailyValuesInFlight = null;
             }
