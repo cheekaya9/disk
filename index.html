@@ -5986,7 +5986,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             }
             item.phone = normalizePhone(item.phone);
             item.altPhone = normalizePhone(item.altPhone);
-            item._archived = item.archived === 'true' || item.archived === '1';
+            item._archived = item.archived === true || item.archived === 'true' || item.archived === '1';
             delete item.archived;
             item._search = (item.customerName + ' ' + item.address + ' ' + item.phone + ' ' + item.code + ' ' + item.sender).toLowerCase();
             return item;
@@ -6877,7 +6877,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 if (!val) return;
                 if (!_bulkModalDailyMap[val]) _bulkModalDailyMap[val] = { total: 0, archived: 0, latestCreatedAt: 0 };
                 _bulkModalDailyMap[val].total++;
-                if (d['ارشيف'] === 'true' || d['ارشيف'] === '1') _bulkModalDailyMap[val].archived++;
+                if (d['ارشيف'] === true || d['ارشيف'] === 'true' || d['ارشيف'] === '1') _bulkModalDailyMap[val].archived++;
                 const ts = d.created_at ? new Date(d.created_at).getTime() : 0;
                 if (ts > _bulkModalDailyMap[val].latestCreatedAt) _bulkModalDailyMap[val].latestCreatedAt = ts;
             });
@@ -6980,7 +6980,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             }
             item.phone = normalizePhone(item.phone);
             item.altPhone = normalizePhone(item.altPhone);
-            item._archived = item.archived === 'true' || item.archived === '1';
+            item._archived = item.archived === true || item.archived === 'true' || item.archived === '1';
             return item;
         });
     }
@@ -9165,7 +9165,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     if (!val) return;
                     if (!dailyMap[val]) dailyMap[val] = { total: 0, archived: 0, latestCreatedAt: 0 };
                     dailyMap[val].total++;
-                    if (d['ارشيف'] === 'true' || d['ارشيف'] === '1') dailyMap[val].archived++;
+                    if (d['ارشيف'] === true || d['ارشيف'] === 'true' || d['ارشيف'] === '1') dailyMap[val].archived++;
                     const ts = d.created_at ? new Date(d.created_at).getTime() : 0;
                     if (ts > dailyMap[val].latestCreatedAt) dailyMap[val].latestCreatedAt = ts;
                 });
@@ -9639,7 +9639,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 }
                 item.phone = normalizePhone(item.phone);
                 item.altPhone = normalizePhone(item.altPhone);
-                item._archived = item.archived === 'true' || item.archived === '1';
+                item._archived = item.archived === true || item.archived === 'true' || item.archived === '1';
                 delete item.archived;
                 item._search = (item.customerName + ' ' + item.address + ' ' + item.phone + ' ' + item.code + ' ' + item.sender).toLowerCase();
                 return item;
