@@ -3089,8 +3089,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     Object.keys(colMap).forEach(function(k) { if (!reverseColMap[colMap[k]]) reverseColMap[colMap[k]] = k; });
 
     // Unified export column order (Arabic headers, as requested by user)
-    const EXPORT_HEADERS = ['m','اسم العميل','العنوان','الزون','المنتج','الهاتف','هاتف بديل','المبلغ','الراسل','كود الشحنة','المندوب','الحالة','سبب الحالة','المدفوع','التاريخ','الصافي','الشحن','عدد','تقفيل','عمولة المندوب','اليومية','الموظف','حدث','ارشيف'];
-    const EXPORT_COLS = EXPORT_HEADERS.map(function(h) { return colMap[h] || h; });
+    const EXPORT_HEADERS = ['id','m','اسم العميل','العنوان','الزون','المنتج','الهاتف','هاتف بديل','المبلغ','الراسل','كود الشحنة','المندوب','الحالة','سبب الحالة','المدفوع','التاريخ','الصافي','الشحن','عدد','تقفيل','عمولة المندوب','اليومية','الموظف','حدث','ارشيف'];
+    const EXPORT_COLS = EXPORT_HEADERS.map(function(h) { return h === 'id' ? '_dbId' : (colMap[h] || h); });
 
     let _cancelRequested = false;
     function checkCancel() { if (_cancelRequested) throw new Error('CANCEL'); }
@@ -5563,7 +5563,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     var headers = EXPORT_HEADERS.slice();
                     _extraColumns.forEach(function(c) { if (headers.indexOf(c) === -1) headers.push(c); });
                     headers.forEach(function(h) {
-                        var key = colMap[h] || h;
+                        var key = h === 'id' ? '_dbId' : (colMap[h] || h);
                         out[h] = r[key] != null ? r[key] : (r[h] || '');
                     });
                     return out;
@@ -9699,7 +9699,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
 
             showLoading(true, `جاري تجهيز ${allRows.length} فاتورة...`, 70);
             fullDataset = allRows.map((r, i) => {
-                const item = { _id: i };
+                const item = { _id: i, _dbId: r.id != null ? r.id : '' };
                 for (const arabicKey in r) {
                     if (arabicKey === 'id' || arabicKey === 'created_at') continue;
                     const internalKey = colMap[arabicKey] || arabicKey;
