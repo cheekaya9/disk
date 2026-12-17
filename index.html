@@ -5172,7 +5172,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         if (!r.code) return false;
         for (let attempt = 1; attempt <= 3; attempt++) {
             try {
-                const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?%D9%83%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%AD%D9%86%D8%A9=eq.${encodeURIComponent(String(r.code))}`, {
+                const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?${_srvFilter(r)}`, {
                     method: 'PATCH',
                     headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'return=minimal' }),
                     body: JSON.stringify({ 'ارشيف': val })
@@ -6651,10 +6651,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const arabicCol = reverseColMap[col] || col;
         if (!arabicCol || arabicCol === col) return;
         try {
-            const encodedCode = encodeURIComponent(String(r.code));
+            const encodedCode = _srvFilter(r);
             const body = {};
             body[arabicCol] = value || null;
-            const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?%D9%83%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%AD%D9%86%D8%A9=eq.${encodedCode}`, {
+            const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?${encodedCode}`, {
                 method: 'PATCH',
                 headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'return=minimal' }),
                 body: JSON.stringify(body)
@@ -6679,11 +6679,16 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         _syncBegin();
         try { await _deleteServerRowsInner(idSet); } finally { _syncEnd(); }
     }
+    // فلتر الصف على الخادم: المعرّف id إن وُجد، وإلا (اليومية + كود الشحنة) لأن الكود وحده لم يعد فريداً عبر اليوميات
+    function _srvFilter(r) {
+        if (r && r._dbId !== undefined && r._dbId !== null && r._dbId !== '') return 'id=eq.' + encodeURIComponent(String(r._dbId));
+        return encodeURIComponent('اليومية') + '=eq.' + encodeURIComponent(String(r.daily || '')) + '&' + encodeURIComponent('كود الشحنة') + '=eq.' + encodeURIComponent(String(r.code || ''));
+    }
     async function _deleteServerRowsInner(idSet) {
         const codes = [];
         idSet.forEach(id => {
             const r = fullDataset.find(x => x._id == id);
-            if (r && r.code) codes.push(r.code);
+            if (r && (r.code || r._dbId)) codes.push(_srvFilter(r));
         });
         if (!codes.length) return;
         // الحذف على دفعات، ونسبة حقيقية حسب ما تم حذفه فعلًا
@@ -6693,12 +6698,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         for (let off = 0; off < codes.length; off += DEL_CHUNK) {
             const part = codes.slice(off, off + DEL_CHUNK);
             try {
-                const encoded = part.map(c => encodeURIComponent(String(c))).join(',');
-                const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?%D9%83%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%AD%D9%86%D8%A9=in.(${encoded})`, {
-                    method: 'DELETE',
-                    headers: SUPABASE_HEADERS
-                });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const results = await Promise.all(part.map(f => fetch(`${SUPABASE_BASE}/rest/v1/invoices?${f}`, { method: 'DELETE', headers: SUPABASE_HEADERS })));
+                if (results.some(res => !res.ok)) throw new Error('HTTP error');
                 delDone = off + part.length;
                 _chunkProg.done = delDone;
             } catch(e) {
@@ -6722,9 +6723,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         for (let off = 0; off < codes.length; off += 200) {
             const part = codes.slice(off, off + 200);
             try {
-                const encoded = part.map(c => encodeURIComponent(String(c))).join(',');
-                const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?%D9%83%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%AD%D9%86%D8%A9=in.(${encoded})`, { method: 'DELETE', headers: SUPABASE_HEADERS });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const results = await Promise.all(part.map(f => fetch(`${SUPABASE_BASE}/rest/v1/invoices?${f}`, { method: 'DELETE', headers: SUPABASE_HEADERS })));
+                if (results.some(res => !res.ok)) throw new Error('HTTP error');
                 part.forEach(c => { _failedDeleteCodes.delete(String(c)); _pendingSyncFailures.delete('delete_' + c); });
             } catch (e) { failed = failed.concat(part); }
         }
@@ -6829,13 +6829,13 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             // جلب كل الأكواد الموجودة بصفحات (لا حد 1000 صف) حتى لا تُعامل شحنة موجودة كجديدة
             const PAGE = 1000;
             for (let off = 0; ; off += PAGE) {
-                const res = await fetch(`${SUPABASE_URL}?select=كود الشحنة&order=id&limit=${PAGE}&offset=${off}`, {
+                const res = await fetch(`${SUPABASE_URL}?select=كود الشحنة,اليومية&order=id&limit=${PAGE}&offset=${off}`, {
                     signal: queryAc.signal,
                     headers: SUPABASE_HEADERS
                 });
                 if (!res.ok) { existingOk = false; break; }
                 const page = await res.json();
-                (page || []).forEach(d => existingCodes.add(normalize(d["كود الشحنة"] || "")));
+                (page || []).forEach(d => existingCodes.add(normalize(d["اليومية"] || "") + "|" + normalize(d["كود الشحنة"] || "")));
                 if (!page || page.length < PAGE) break;
             }
         } catch(e) {
@@ -6854,7 +6854,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const newRows = [], updateRows = [];
         payload.forEach((r, pi) => {
             const code = r["كود الشحنة"];
-            if (code && existingCodes.has(code)) updateRows.push(pi);
+            if (code && existingCodes.has(normalize(r["اليومية"] || "") + "|" + normalize(code))) updateRows.push(pi);
             else newRows.push(pi);
         });
         // 6b. الشحنات الجديدة فقط: الحالة الفارغة أو "قيد" تصبح "قيد التوصيل"
@@ -6876,7 +6876,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             let upDone = 0, upErr = '';
             for (let off = 0; off < payload.length; off += UP_CHUNK) {
                 const part = payload.slice(off, off + UP_CHUNK);
-                const res = await fetch(`${SUPABASE_URL}?on_conflict=كود الشحنة`, {
+                const res = await fetch(`${SUPABASE_URL}?on_conflict=اليومية,كود الشحنة`, {
                     method: 'POST',
                     signal: uploadAc.signal,
                     headers: {
@@ -7406,7 +7406,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     if (useModalDataset) {
                         const arabicCol = reverseColMap[c] || c;
                         if (arabicCol && arabicCol !== c && rec.code) {
-                            patches.push({ code: rec.code, col: arabicCol, value: v || null });
+                            patches.push({ code: _srvFilter(rec), col: arabicCol, value: v || null });
                         } else if (arabicCol && arabicCol !== c && !rec.code) {
                             touchedWithoutCode = true;
                         }
@@ -7435,8 +7435,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             AppProgress.show({ title: 'جاري تنفيذ التغييرات...', text: 'جاري حفظ التعديلات في الخادم...' }); AppProgress.set(0, _codes.length);
             const patchResults = await Promise.all(_codes.map(async (code) => {
                 try {
-                    const encodedCode = encodeURIComponent(String(code));
-                    const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?%D9%83%D9%88%D8%AF%20%D8%A7%D9%84%D8%B4%D8%AD%D9%86%D8%A9=eq.${encodedCode}`, {
+                    const encodedCode = String(code);
+                    const res = await fetch(`${SUPABASE_BASE}/rest/v1/invoices?${encodedCode}`, {
                         method: 'PATCH',
                         headers: Object.assign({}, SUPABASE_HEADERS, { 'Prefer': 'return=minimal' }),
                         body: JSON.stringify(groupByCode[code])
