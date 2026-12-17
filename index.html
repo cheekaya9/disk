@@ -6571,7 +6571,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     }
 
     const SUPABASE_URL = SUPABASE_BASE + "/rest/v1/invoices";
-    const UPLOAD_COLS = EXPORT_HEADERS.concat(["ملاحظات"]);
+    const UPLOAD_COLS = EXPORT_HEADERS.filter(function(h) { return h !== "id"; }).concat(["ملاحظات"]);
 
     const UPLOAD_NUMERIC = new Set(["المبلغ", "الصافي", "الشحن", "عدد", "عمولة المندوب"]);
 
@@ -6824,18 +6824,29 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const queryAc = new AbortController();
         showLoading(true, 'جاري الاستعلام عن قاعدة البيانات...', 10, () => queryAc.abort());
         let existingCodes = new Set();
+        let existingOk = true;
         try {
-            const res = await fetch(`${SUPABASE_URL}?select=كود الشحنة`, {
-                signal: queryAc.signal,
-                headers: SUPABASE_HEADERS
-            });
-            if (res.ok) {
-                const data = await res.json();
-                existingCodes = new Set((data || []).map(d => normalize(d["كود الشحنة"] || "")));
+            // جلب كل الأكواد الموجودة بصفحات (لا حد 1000 صف) حتى لا تُعامل شحنة موجودة كجديدة
+            const PAGE = 1000;
+            for (let off = 0; ; off += PAGE) {
+                const res = await fetch(`${SUPABASE_URL}?select=كود الشحنة&order=id&limit=${PAGE}&offset=${off}`, {
+                    signal: queryAc.signal,
+                    headers: SUPABASE_HEADERS
+                });
+                if (!res.ok) { existingOk = false; break; }
+                const page = await res.json();
+                (page || []).forEach(d => existingCodes.add(normalize(d["كود الشحنة"] || "")));
+                if (!page || page.length < PAGE) break;
             }
         } catch(e) {
+            existingOk = false;
             if (e.name === 'AbortError') { showLoading(false); Swal.fire({ icon: 'info', title: 'تم الغاء', text: 'تم الغاء عملية الرفع', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }); return; }
-            /* ignore; treat all as new */
+        }
+        // فشل الاستعلام: نوقف الرفع بدل أن نعامل كل الشحنات كجديدة
+        if (!existingOk) {
+            showLoading(false);
+            Swal.fire({ icon: 'error', title: 'تعذر التحقق من الشحنات الموجودة', text: 'لم يتم رفع أي شيء. تحقق من الاتصال وحاول مرة أخرى.' });
+            return;
         }
         if (_cancelRequested) { showLoading(false); return; }
 
@@ -6845,6 +6856,15 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             const code = r["كود الشحنة"];
             if (code && existingCodes.has(code)) updateRows.push(pi);
             else newRows.push(pi);
+        });
+        // 6b. الشحنات الجديدة فقط: الحالة الفارغة أو "قيد" تصبح "قيد التوصيل"
+        newRows.forEach(pi => {
+            const st = String(payload[pi]["الحالة"] || "").trim();
+            if (st === "" || st === "قيد") {
+                payload[pi]["الحالة"] = "قيد التوصيل";
+                const origIdx = rowsWithIdx[pi].idx;
+                fullDataset[origIdx].status = "قيد التوصيل";
+            }
         });
 
         // 7. رفع الكل (upsert)
