@@ -1368,6 +1368,12 @@
             background: #ffffff; color: #1e293b; cursor: pointer;
         }
         .daily-filter-select:focus { outline: none; border-color: var(--primary); }
+        .daily-multi-wrap { position: relative; display: inline-block; }
+        .daily-multi-btn { text-align: right; min-width: 180px; cursor: pointer; }
+        .daily-multi-panel { position: absolute; top: 100%; right: 0; margin-top: 6px; width: 290px; z-index: 1055; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 8px; }
+        body[data-bs-theme="dark"] .daily-multi-panel { background: #1e293b; border-color: #334155; }
+        .daily-multi-item { display: flex; gap: 8px; align-items: center; padding: 6px; border-radius: 8px; font-size: .9rem; cursor: pointer; }
+        .daily-multi-item:hover { background: rgba(100,116,139,.12); }
         body[data-bs-theme="dark"] .daily-filter-select {
             background: #1e293b; color: #e2e8f0; border-color: #475569;
         }
@@ -2630,8 +2636,16 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             <div class="table-top-controls">
                 <button id="clearFiltersBtn" class="btn btn-outline-danger btn-sm rounded-pill flex-shrink-0">مسح الفلاتر <span id="clearFiltersBadge" class="badge bg-light text-danger ms-1" style="display:none;font-size:0.65rem">0</span></button>
                 <button id="reloadFileBtn" class="btn btn-outline-secondary btn-sm rounded-circle flex-shrink-0 tone-teal" title="إعادة تحميل من قاعدة البيانات"><i class="fas fa-sync-alt"></i></button>
-                <select id="dailyFilter" class="daily-filter-select">
-                </select>
+                <span id="dailyFilterWrap" class="daily-multi-wrap">
+                    <button type="button" id="dailyFilterBtn" class="daily-filter-select daily-multi-btn">اختر اليومية</button>
+                    <div id="dailyFilterPanel" class="daily-multi-panel" style="display:none">
+                        <input type="search" id="dailyFilterSearch" class="form-control form-control-sm mb-2" placeholder="بحث في اليوميات...">
+                        <div class="d-flex justify-content-between mb-1" style="font-size:.8rem"><a href="#" id="dailyFilterAll">تحديد الكل</a><a href="#" id="dailyFilterClear">مسح</a></div>
+                        <div id="dailyFilterList" style="max-height:280px;overflow:auto"></div>
+                        <button type="button" id="dailyFilterApply" class="btn btn-primary btn-sm w-100 mt-2">تطبيق</button>
+                    </div>
+                    <select id="dailyFilter" class="daily-filter-select" style="display:none"></select>
+                </span>
                 <button id="archiveFilter" class="btn btn-sm rounded-pill border archive-filter-btn" title="تصفية الأرشيف" style="font-size:0.78rem;font-weight:600;">نشطة <span id="archiveFilterBadge" class="badge bg-light text-dark ms-1" style="display:none;font-size:0.65rem">0</span></button>
                 <button id="serverRefreshBtn" class="btn btn-light btn-sm rounded-circle shadow-sm flex-shrink-0 tone-teal" style="display:none" title="تحديث بيانات اليومية من الخادم"><i class="fas fa-sync-alt"></i></button>
                 <input type="text" id="globalSearchInput" class="form-control form-control-sm rounded-pill" placeholder="🔍 بحث سريع في البيانات..." style="flex:1;min-width:0">
@@ -2954,6 +2968,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     let _headerBuilt = false;
     let _dataFromServer = false;
     let _serverDailyValue = '';
+    let _activeDailies = [];
 
     // ======================== SUPABASE CONFIG (must be early) ========================
     const SUPABASE_BASE = "https://ezplykexaagissypwltx.supabase.co";
@@ -5155,7 +5170,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         } finally { AppProgress.hide(); }
         if (!fullDataset.length) {
             // اليومية فرغت بالكامل: صفّر حالتها حتى لا يبقى اسمها في القائمة
-            _activeDailyFilter = ''; _serverDailyValue = ''; _dataFromServer = false;
+            _activeDailyFilter = ''; _serverDailyValue = ''; _activeDailies = []; _dataFromServer = false;
             var _srb = document.getElementById('serverRefreshBtn'); if (_srb) _srb.style.display = 'none';
             currentTablePage = 1;
         }
@@ -5790,7 +5805,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         }));
         var wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Sheet1");
-        var dailyVal = _activeDailyFilter || _serverDailyValue || 'الكل';
+        var dailyVal = (_activeDailies.length ? _activeDailies.join('، ') : '') || _activeDailyFilter || _serverDailyValue || 'الكل';
         var safeDaily = dailyVal.replace(/[/\\?%*:|"<>]/g, '_');
         var result = await saveExcelToDesktop(wb, 'شحنات_' + safeDaily);
         document.getElementById('exportDialogOverlay').hidden = true;
@@ -6898,7 +6913,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 _clearAllSyncFailures();
                 updateChangesBadge();
                 const uploadedDaily = payload.length ? payload[0]["اليومية"] : (_serverDailyValue || '');
-                if (uploadedDaily) _activeDailyFilter = uploadedDaily;
+                if (uploadedDaily) { _activeDailyFilter = uploadedDaily; _activeDailies = [uploadedDaily]; _setDailyBtnLabel(); }
                 fetchDailyFilterValues(true);
                 if (uploadedDaily) {
                     await loadFromServer(uploadedDaily);
@@ -7381,7 +7396,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const cols = Object.keys(sbKey);
         const useModalDataset = _bulkModalDataset.length > 0;
         const targetDataset = useModalDataset ? _bulkModalDataset : fullDataset;
-        const affectsMainTable = _bulkModalDailyValue === _serverDailyValue;
+        const affectsMainTable = _activeDailies.includes(_bulkModalDailyValue);
         const bulkSearchCol = document.getElementById('bulkSearchColumnSelect').value || 'm';
         const getBulkKeyOf = (o) => bulkSearchCol === 'code'
             ? String(o.code || o['كود الشحنة'] || '').trim()
@@ -7410,7 +7425,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                         } else if (arabicCol && arabicCol !== c && !rec.code) {
                             touchedWithoutCode = true;
                         }
-                        if (_bulkModalDailyValue === _serverDailyValue) {
+                        if (_activeDailies.includes(_bulkModalDailyValue)) {
                             const mainIdx = fullDataset.findIndex(d => getBulkKeyOf(d) === mVal);
                             if (mainIdx !== -1) {
                                 fullDataset[mainIdx][c] = v;
@@ -7927,13 +7942,13 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         });
     };
     document.getElementById('reloadFileBtn').onclick = function() {
-        if (_dataFromServer && _serverDailyValue) {
+        if (_dataFromServer && _activeDailies.length) {
             refreshServerData();
         } else if (document.getElementById('dailyFilter').options.length > 0) {
             // Auto-select first daily value and load
             const sel = document.getElementById('dailyFilter');
             if (sel.value) {
-                loadFromServer(sel.value);
+                _applyDailySelection([sel.value]);
             } else {
                 sel.selectedIndex = 0;
                 sel.dispatchEvent(new Event('change'));
@@ -8559,7 +8574,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             document.getElementById('loggedInUserName').textContent = user.username;
             localStorage.setItem('employee_name', user.username);
         }
-        document.getElementById('dailyFilter').style.display = 'inline-block';
+        document.getElementById('dailyFilterWrap').style.display = 'inline-block';
         await fetchDailyFilterValues(true);
         const sel = document.getElementById('dailyFilter');
         if (sel.options.length > 0) {
@@ -8639,7 +8654,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 document.getElementById('fileNameBadge').style.display = 'none';
                 document.getElementById('accountMenuBtn').style.display = 'none'; closeAccountMenu(); syncChipRender();
                 document.getElementById('tabBar').style.display = 'none';
-                document.getElementById('dailyFilter').style.display = 'none';
+                document.getElementById('dailyFilterWrap').style.display = 'none';
                 document.getElementById('loginPassword').value = '';
                 if (localStorage.getItem('remember_login')) {
                     document.getElementById('loginPhone').value = localStorage.getItem('saved_phone') || '';
@@ -9203,6 +9218,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             _activeDailyFilter = '';
             select.value = '';
         }
+        _activeDailies = _activeDailies.filter(d => filtered.includes(d));
+        _setDailyBtnLabel();
         _archiveDailyCount = filtered.length;
         _updateArchiveBtnStyle();
     }
@@ -9642,7 +9659,9 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const seq = ++_loadServerSeq;
         _pendingSyncFailures.clear();
         _updateUploadBtnFlash();
-        if (!dailyValue) {
+        const dailyList = Array.isArray(dailyValue) ? dailyValue.filter(Boolean) : (dailyValue ? [dailyValue] : []);
+        const dailyLabel = dailyList.join('، ');
+        if (!dailyList.length) {
             _dataFromServer = false;
             _serverDailyValue = '';
             document.getElementById('serverRefreshBtn').style.display = 'none';
@@ -9659,10 +9678,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             }
             return;
         }
-        showLoading(true, `جاري تحميل بيانات اليومية: ${dailyValue}...`, 15);
+        showLoading(true, `جاري تحميل بيانات اليومية: ${dailyLabel}...`, 15);
         try {
-            const encoded = encodeURIComponent(dailyValue);
-            const baseUrl = `${SUPABASE_BASE}/rest/v1/invoices?select=*&%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9=eq.${encoded}&order=%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9,id`;
+            const dailyQS = dailyList.length === 1 ? '=eq.' + encodeURIComponent(dailyList[0]) : '=in.(' + dailyList.map(d => encodeURIComponent(d)).join(',') + ')';
+            const baseUrl = `${SUPABASE_BASE}/rest/v1/invoices?select=*&%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9${dailyQS}&order=%D8%A7%D9%84%D9%8A%D9%88%D9%85%D9%8A%D8%A9,id`;
             const PAGE_SIZE = 1000;
             let allRows = [];
             let totalCount = 0;
@@ -9678,12 +9697,12 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             if (seq !== _loadServerSeq) return;
             if (!firstRows || !firstRows.length) {
                 showLoading(false);
-                Swal.fire({ icon: 'info', title: 'لا توجد بيانات', text: `لا توجد فواتير لليومية: ${dailyValue}` });
+                Swal.fire({ icon: 'info', title: 'لا توجد بيانات', text: `لا توجد فواتير لليومية: ${dailyLabel}` });
                 fullDataset = [];
                 _dataFromServer = true;
-                _serverDailyValue = dailyValue;
+                _serverDailyValue = dailyList.length === 1 ? dailyList[0] : '';
                 currentDisplayData = [];
-                showFileName(`اليومية: ${dailyValue}`, 'server');
+                showFileName(`اليومية: ${dailyLabel}`, 'server');
                 document.getElementById('serverRefreshBtn').style.display = 'inline-block';
                 buildCaches();
                 _updateArchiveBtnStyle();
@@ -9734,9 +9753,9 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             });
             _dataFromServer = true;
             _syncLast = Date.now(); syncChipRender();
-            _serverDailyValue = dailyValue;
+            _serverDailyValue = dailyList.length === 1 ? dailyList[0] : '';
             document.getElementById('serverRefreshBtn').style.display = 'inline-block';
-            showFileName(`اليومية: ${dailyValue}`, 'server');
+            showFileName(`اليومية: ${dailyLabel}`, 'server');
             showLoading(true, 'جاري بناء المؤشرات...', 90);
             await sleep(0);
             buildCaches();
@@ -9789,11 +9808,30 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         refreshSidebar();
     };
 
-    document.getElementById('dailyFilter').onchange = function() {
-        _activeDailyFilter = this.value;
+    // ---- اختيار يوميات متعددة (مربعات تحديد) ----
+    let _dailyDraft = [];
+    function _setDailyBtnLabel() {
+        const btn = document.getElementById('dailyFilterBtn');
+        if (!btn) return;
+        btn.textContent = _activeDailies.length === 0 ? 'اختر اليومية' : (_activeDailies.length === 1 ? _activeDailies[0] : (_activeDailies.length + ' يوميات مختارة'));
+    }
+    function _renderDailyChecks() {
+        const list = document.getElementById('dailyFilterList');
+        if (!list) return;
+        const q = normalize((document.getElementById('dailyFilterSearch') || {}).value || '');
+        const opts = Array.from(document.getElementById('dailyFilter').options).map(o => o.value).filter(Boolean);
+        const shown = opts.filter(d => !q || normalize(d).includes(q));
+        list.innerHTML = shown.map(d => '<label class="daily-multi-item"><input type="checkbox" value="' + escapeHtml(d) + '"' + (_dailyDraft.includes(d) ? ' checked' : '') + '> ' + escapeHtml(d) + '</label>').join('') || '<div class="text-muted small p-2">لا توجد يوميات</div>';
+    }
+    async function _applyDailySelection(list) {
+        _activeDailies = list.slice();
+        _activeDailyFilter = list.length === 1 ? list[0] : '';
+        const sel = document.getElementById('dailyFilter');
+        if (sel && list.length) sel.value = list[0];
+        _setDailyBtnLabel();
         currentTablePage = 1;
-        if (_activeDailyFilter) {
-            loadFromServer(_activeDailyFilter);
+        if (list.length) {
+            await loadFromServer(list.slice());
         } else {
             fullDataset = [];
             currentDisplayData = [];
@@ -9805,11 +9843,45 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             applyFilters();
             refreshSidebar();
         }
+    }
+    (function _initDailyMulti() {
+        const btn = document.getElementById('dailyFilterBtn');
+        const panel = document.getElementById('dailyFilterPanel');
+        const wrap = document.getElementById('dailyFilterWrap');
+        if (!btn || !panel) return;
+        btn.onclick = function(e) {
+            e.stopPropagation();
+            const open = panel.style.display === 'none';
+            panel.style.display = open ? 'block' : 'none';
+            if (open) { _dailyDraft = _activeDailies.slice(); document.getElementById('dailyFilterSearch').value = ''; _renderDailyChecks(); }
+        };
+        document.addEventListener('click', function(e) { if (wrap && !wrap.contains(e.target)) panel.style.display = 'none'; });
+        document.getElementById('dailyFilterSearch').oninput = _renderDailyChecks;
+        document.getElementById('dailyFilterList').onchange = function(e) {
+            const v = e.target && e.target.value;
+            if (!v) return;
+            _dailyDraft = e.target.checked ? _dailyDraft.concat([v]) : _dailyDraft.filter(d => d !== v);
+        };
+        document.getElementById('dailyFilterAll').onclick = function(ev) {
+            ev.preventDefault();
+            const opts = Array.from(document.getElementById('dailyFilter').options).map(o => o.value).filter(Boolean);
+            _dailyDraft = opts.slice();
+            _renderDailyChecks();
+        };
+        document.getElementById('dailyFilterClear').onclick = function(ev) { ev.preventDefault(); _dailyDraft = []; _renderDailyChecks(); };
+        document.getElementById('dailyFilterApply').onclick = function() {
+            panel.style.display = 'none';
+            _applyDailySelection(_dailyDraft.slice());
+        };
+    })();
+    // تغيير برمجي للقائمة المخفية (مثلاً عند الدخول) يعني يومية واحدة
+    document.getElementById('dailyFilter').onchange = function() {
+        _applyDailySelection(this.value ? [this.value] : []);
     };
 
     async function refreshServerData() {
-        if (_serverDailyValue) {
-            await loadFromServer(_serverDailyValue);
+        if (_activeDailies.length) {
+            await loadFromServer(_activeDailies.slice());
             Swal.fire({ icon: 'success', title: 'تم التحديث', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
         }
     }
