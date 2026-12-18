@@ -9206,6 +9206,11 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             if (_archiveFilter === 'archived' && !isFullyArchived) return false;
             return true;
         });
+        _dailyCountsView = {};
+        filtered.forEach(v => {
+            const info = dailyMap[v];
+            _dailyCountsView[v] = _archiveFilter === 'archived' ? info.archived : (info.total - info.archived);
+        });
         select.innerHTML = '<option value="">اختر اليومية</option>' + filtered.map(v => {
             const info = dailyMap[v];
             const isArchived = info && info.total > 0 && info.archived === info.total;
@@ -9810,6 +9815,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
 
     // ---- اختيار يوميات متعددة (مربعات تحديد) ----
     let _dailyDraft = [];
+    let _dailyCountsView = {};
     function _setDailyBtnLabel() {
         const btn = document.getElementById('dailyFilterBtn');
         if (!btn) return;
@@ -9821,7 +9827,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const q = normalize((document.getElementById('dailyFilterSearch') || {}).value || '');
         const opts = Array.from(document.getElementById('dailyFilter').options).map(o => o.value).filter(Boolean);
         const shown = opts.filter(d => !q || normalize(d).includes(q));
-        list.innerHTML = shown.map(d => '<label class="daily-multi-item"><input type="checkbox" value="' + escapeHtml(d) + '"' + (_dailyDraft.includes(d) ? ' checked' : '') + '> ' + escapeHtml(d) + '</label>').join('') || '<div class="text-muted small p-2">لا توجد يوميات</div>';
+        list.innerHTML = shown.map(d => '<label class="daily-multi-item" style="justify-content:space-between"><span style="display:flex;gap:8px;align-items:center;min-width:0"><input type="checkbox" value="' + escapeHtml(d) + '"' + (_dailyDraft.includes(d) ? ' checked' : '') + '> <span>' + escapeHtml(d) + '</span></span><b style="font-variant-numeric:tabular-nums;color:#64748b;font-size:.8rem;flex-shrink:0">' + (_dailyCountsView[d] != null ? _dailyCountsView[d] : '') + '</b></label>').join('') || '<div class="text-muted small p-2">لا توجد يوميات</div>';
     }
     async function _applyDailySelection(list) {
         _activeDailies = list.slice();
