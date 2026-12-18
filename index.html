@@ -5209,6 +5209,13 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         return failed;
     }
 
+    // بعد أي فشل في الرفع أو الأرشفة: إعادة تحميل اليوميات المعروضة من الخادم حتى يطابق الجدول ما هو محفوظ فعلاً
+    async function _reloadAfterFailure(daily) {
+        const list = Array.from(new Set([].concat(_activeDailies || [], _serverDailyValue ? [_serverDailyValue] : [], daily ? [daily] : []).filter(Boolean)));
+        if (!list.length) return;
+        try { await loadFromServer(list.length === 1 ? list[0] : list); } catch (e) { console.warn('reload after failure failed', e); }
+    }
+
     // فشل الأرشفة لا يمر بصمت: تنبيه واضح بعدد الشحنات مع «إعادة المحاولة للفاشلة» أو «تجاهل»
     async function _handleArchiveFailures(failed, newVal, action, okCount) {
         const res = await Swal.fire({
@@ -5220,7 +5227,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             cancelButtonText: 'تجاهل',
             allowOutsideClick: false
         });
-        if (!res.isConfirmed) return;
+        if (!res.isConfirmed) { await _reloadAfterFailure(failed.length ? failed[0]['اليومية'] : ''); return; }
         let still = [];
         AppProgress.show({ title: 'جاري إعادة ' + action + ' الشحنات الفاشلة...', text: 'لا تغلق الصفحة' });
         try { still = await _archiveRowsOnServer(failed, newVal); }
@@ -5234,6 +5241,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         await fetchDailyFilterValues(true);
         if (still.length) await _handleArchiveFailures(still, newVal, action, failed.length - still.length);
         else Swal.fire({ icon: 'success', title: 'تم ' + action + ' الشحنات الفاشلة بعد إعادة المحاولة', timer: 1800, showConfirmButton: false });
+        await _reloadAfterFailure(failed.length ? failed[0]['اليومية'] : '');
     }
 
     function bulkArchiveSelected() {
@@ -6925,10 +6933,12 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     text: `تم رفع ${payload.length} شحنة (${newRows.length} جديدة + ${updateRows.length} محدثة)${generatedCount ? `\nتم توليد ${generatedCount} كود جديد` : ''}`
                 });
             } else {
+                await _reloadAfterFailure(payload.length ? payload[0]['اليومية'] : '');
                 Swal.fire({ icon: 'error', title: 'فشل الرفع', text: `تم رفع ${upDone} من ${payload.length} شحنة فقط، ثم توقف الرفع بسبب خطأ. حاول مرة أخرى.\n${upErr}` });
             }
         } catch (e) {
             if (e.name === 'AbortError') { showLoading(false); Swal.fire({ icon: 'info', title: 'تم الغاء', text: 'تم الغاء عملية الرفع', toast: true, position: 'top-end', showConfirmButton: false, timer: 2000 }); return; }
+            await _reloadAfterFailure(payload.length ? payload[0]['اليومية'] : '');
             Swal.fire({ icon: 'error', title: 'خطأ في الاتصال', text: String(e) });
         } finally {
             showLoading(false);
