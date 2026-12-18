@@ -2267,7 +2267,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         <div class="p-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <div class="d-flex align-items-center gap-1">
-                    <button class="btn btn-sm rounded-pill border archive-filter-btn" id="bulkModalArchiveFilterBtn" onclick="toggleBulkModalArchiveFilter()" title="فلتر الأرشيف" style="font-size:0.78rem;font-weight:600;">الكل <span id="bulkModalArchiveBadge" class="badge bg-light text-dark ms-1" style="display:none;font-size:0.65rem">0</span></button>
+                    <div class="d-flex align-items-center gap-1" id="bulkModalArchiveGroup"><button type="button" class="btn btn-sm rounded-pill border archive-filter-btn" id="bulkModalArchiveActiveBtn" onclick="setBulkModalArchiveFilter('active')" title="عرض اليوميات النشطة فقط" style="font-size:0.78rem;font-weight:600;">نشطة <span id="bulkModalActiveCount" class="badge bg-light text-dark ms-1" style="display:none;font-size:0.65rem">0</span></button><button type="button" class="btn btn-sm rounded-pill border archive-filter-btn" id="bulkModalArchivedBtn" onclick="setBulkModalArchiveFilter('archived')" title="عرض اليوميات المؤرشفة فقط" style="font-size:0.78rem;font-weight:600;">مؤرشفة <span id="bulkModalArchivedCount" class="badge bg-light text-dark ms-1" style="display:none;font-size:0.65rem">0</span></button></div>
                     <select id="bulkModalDailyFilter" class="daily-filter-select" style="max-width:180px">
                         <option value="">اختر اليومية</option>
                     </select>
@@ -7012,15 +7012,18 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 const style = isArchived ? ' style="color:#dc3545"' : '';
                 return '<option value="' + escapeHtml(v) + '"' + style + '>' + escapeHtml(v) + '</option>';
             }).join('');
-            const badge = document.getElementById('bulkModalArchiveBadge');
-            const btn = document.getElementById('bulkModalArchiveFilterBtn');
-            if (badge) {
-                const totalCount = Object.keys(_bulkModalDailyMap).length;
-                btn.className = 'btn btn-sm rounded-pill border archive-filter-btn' + (_bulkModalArchiveFilter === 'active' ? ' active' : _bulkModalArchiveFilter === 'archived' ? ' archived' : '');
-                btn.childNodes[0].textContent = (_bulkModalArchiveFilter === 'active' ? 'نشطة' : _bulkModalArchiveFilter === 'archived' ? 'مؤرشفة' : 'الكل') + ' ';
-                badge.textContent = _bulkModalArchiveFilter === 'all' ? totalCount : filtered.length;
-                badge.style.display = 'inline';
-            }
+            const allVals = Object.keys(_bulkModalDailyMap);
+            const archivedVals = allVals.filter(v => { const i = _bulkModalDailyMap[v]; return i && i.total > 0 && i.archived === i.total; });
+            const activeVals = allVals.length - archivedVals.length;
+            const setBtn = (id, mode, count) => {
+                const b = document.getElementById(id);
+                if (!b) return;
+                b.className = 'btn btn-sm rounded-pill border archive-filter-btn' + (_bulkModalArchiveFilter === mode ? (mode === 'active' ? ' active' : ' archived') : '');
+                const c = b.querySelector('.badge');
+                if (c) { c.textContent = count; c.style.display = 'inline'; }
+            };
+            setBtn('bulkModalArchiveActiveBtn', 'active', activeVals);
+            setBtn('bulkModalArchivedBtn', 'archived', archivedVals.length);
             if (_bulkModalDailyValue && filtered.includes(_bulkModalDailyValue)) {
                 select.value = _bulkModalDailyValue;
             } else {
@@ -7034,10 +7037,9 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         }
     }
 
-    function toggleBulkModalArchiveFilter() {
-        if (_bulkModalArchiveFilter === 'all') _bulkModalArchiveFilter = 'active';
-        else if (_bulkModalArchiveFilter === 'active') _bulkModalArchiveFilter = 'archived';
-        else _bulkModalArchiveFilter = 'all';
+    function setBulkModalArchiveFilter(mode) {
+        // الضغط على الزر المختار مرة أخرى يلغي الفلتر ويعرض الكل
+        _bulkModalArchiveFilter = (_bulkModalArchiveFilter === mode) ? 'all' : mode;
         fetchBulkModalDailyValues();
     }
 
