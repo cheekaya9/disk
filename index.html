@@ -2290,10 +2290,10 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             <div class="bulk-table-scroll" style="max-height:250px;overflow-y:auto;scrollbar-gutter:stable">
                 <table class="table table-sm table-bordered small" id="bulkUpdateTable" style="font-size:0.75rem">
                     <colgroup>
-                        <col style="width:7%"><col style="width:17%"><col style="width:10%"><col style="width:11%"><col style="width:12%"><col style="width:9%"><col style="width:11%"><col style="width:9%"><col style="width:14%">
+                        <col style="width:7%"><col style="width:14%"><col style="width:10%"><col style="width:11%"><col style="width:11%"><col style="width:8%"><col style="width:11%"><col style="width:9%"><col style="width:14%"><col style="width:5%">
                     </colgroup>
                     <thead><tr>
-                        <th>m</th><th>اسم العميل</th><th>الزون</th><th>المنتج</th><th>الهاتف</th><th>المبلغ</th><th>المندوب</th><th>الحالة</th><th>سبب الحالة</th>
+                        <th>m</th><th>اسم العميل</th><th>الزون</th><th>المنتج</th><th>الهاتف</th><th>المبلغ</th><th>المندوب</th><th>الحالة</th><th>سبب الحالة</th><th class="text-center p-0"><button type="button" class="btn btn-sm text-danger border-0" onclick="clearAllBulkRows()" title="حذف جميع الشحنات المعثور عليها" aria-label="حذف جميع الشحنات المعثور عليها"><i class="fas fa-trash-alt"></i></button></th>
                     </tr></thead>
                     <tbody></tbody>
                 </table>
@@ -7292,9 +7292,45 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         }
     }
 
+    // حذف جميع الشحنات المعثور عليها من قائمة التحديث الجماعي (لا يُغيّر أي بيانات في السيرفر)
+    async function clearAllBulkRows() {
+        if (!_bulkCodeRecords.length) return;
+        const res = await Swal.fire({
+            title: 'حذف جميع الشحنات؟',
+            text: `سيتم حذف ${_bulkCodeRecords.length} شحنة من قائمة التحديث (لن يتغير شيء في السيرفر).`,
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'حذف',
+            cancelButtonText: 'إلغاء'
+        });
+        if (!res.isConfirmed) return;
+        _bulkCodeRecords = [];
+        _renderBulkTable();
+        _updateBulkSaveBadge();
+        document.getElementById('bulkUpdateCount').innerText = 'لا توجد شحنات محددة';
+        document.getElementById('bulkUpdateStatus').innerText = '';
+        document.getElementById('bulkUpdateActions').style.display = 'none';
+    }
+
+    // حذف صف واحد من نتائج التحديث الجماعي قبل تطبيقه (لا يُغيّر أي بيانات في السيرفر)
+    function deleteBulkRow(index) {
+        if (index < 0 || index >= _bulkCodeRecords.length) return;
+        _bulkCodeRecords.splice(index, 1);
+        const countEl = document.getElementById('bulkUpdateCount');
+        const actionsEl = document.getElementById('bulkUpdateActions');
+        _renderBulkTable();
+        _updateBulkSaveBadge();
+        if (_bulkCodeRecords.length) {
+            countEl.innerText = `تم العثور على ${_bulkCodeRecords.length} شحنة`;
+        } else {
+            countEl.innerText = 'لا توجد شحنات محددة';
+            actionsEl.style.display = 'none';
+        }
+    }
+
     function _renderBulkTable() {
         const tbody = document.getElementById('bulkUpdateTable').querySelector('tbody');
-        tbody.innerHTML = _bulkCodeRecords.length ? _bulkCodeRecords.map(r => `<tr><td>${r.m||r['م']||''}</td><td>${r['اسم العميل']||''}</td><td>${r['الزون']||''}</td><td>${r['المنتج']||''}</td><td>${r['الهاتف']||''}</td><td>${r['المبلغ']||''}</td><td>${r['المندوب']||''}</td><td>${r['الحالة']||''}</td><td>${r['سبب الحالة']||''}</td></tr>`).join('') : '<tr><td colspan="9" class="text-center text-muted">لا توجد نتائج</td></tr>';
+        tbody.innerHTML = _bulkCodeRecords.length ? _bulkCodeRecords.map((r, i) => `<tr><td>${r.m||r['م']||''}</td><td>${r['اسم العميل']||''}</td><td>${r['الزون']||''}</td><td>${r['المنتج']||''}</td><td>${r['الهاتف']||''}</td><td>${r['المبلغ']||''}</td><td>${r['المندوب']||''}</td><td>${r['الحالة']||''}</td><td>${r['سبب الحالة']||''}</td><td class="text-center p-0"><button type="button" class="btn btn-sm text-danger border-0" onclick="deleteBulkRow(${i})" title="حذف هذا الصف" aria-label="حذف هذا الصف"><i class="fas fa-trash-alt"></i></button></td></tr>`).join('') : '<tr><td colspan="10" class="text-center text-muted">لا توجد نتائج</td></tr>';
         // عرض النص الكامل عند المرور على أي خلية مقصوصة (تعديل #17)
         Array.prototype.forEach.call(tbody.querySelectorAll('td'), function(td){
             if (td.colSpan > 1) return;
