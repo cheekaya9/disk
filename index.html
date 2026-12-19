@@ -9249,9 +9249,9 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         const filtered = values.filter(v => {
             const info = dailyMap[v];
             if (!info || info.total === 0) return false;
-            const isFullyArchived = info.archived === info.total;
-            if (_archiveFilter === 'active' && isFullyArchived) return false;
-            if (_archiveFilter === 'archived' && !isFullyArchived) return false;
+            // اليومية تظهر في «نشطة» إذا بقي فيها شحنة غير مؤرشفة، وفي «مؤرشفة» إذا أُرشف فيها شيء (ولو جزئياً)
+            if (_archiveFilter === 'active' && info.total - info.archived <= 0) return false;
+            if (_archiveFilter === 'archived' && info.archived <= 0) return false;
             return true;
         });
         _dailyCountsView = {};
