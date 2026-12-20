@@ -2876,6 +2876,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         };
         errorLog.unshift(entry);
         if (errorLog.length > MAX_ERROR_LOG) errorLog.length = MAX_ERROR_LOG;
+        // أي خطأ يُسجَّل (حتى المعالج داخلياً) يظهر في نافذة قابلة للنسخ
+        try { if (window.QQQErrorReport) window.QQQErrorReport.show('خطأ برمجي', err || entry.message, {}); } catch (e) {}
         try { updateErrorBadge(); renderErrorLog(); } catch(e) { /* ignore recursive errors */ }
     }
     window.onerror = function(msg, source, lineno, colno, error) { addErrorLog(msg, source, lineno, colno, error); return false; };
