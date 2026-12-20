@@ -2648,7 +2648,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     <select id="dailyFilter" class="daily-filter-select" style="display:none"></select>
                 </span>
                 <button id="archiveFilter" class="btn btn-sm rounded-pill border archive-filter-btn" title="تصفية الأرشيف" style="font-size:0.78rem;font-weight:600;">نشطة <span id="archiveFilterBadge" class="badge bg-light text-dark ms-1" style="display:none;font-size:0.65rem">0</span></button>
-                <button id="serverRefreshBtn" class="btn btn-light btn-sm rounded-circle shadow-sm flex-shrink-0 tone-teal" style="display:none" title="تحديث بيانات اليومية من الخادم"><i class="fas fa-sync-alt"></i></button>
                 <input type="text" id="globalSearchInput" class="form-control form-control-sm rounded-pill" placeholder="🔍 بحث سريع في البيانات..." style="flex:1;min-width:0">
                 <button id="columnsConfigBtn" class="btn btn-light btn-sm rounded-circle shadow-sm flex-shrink-0 tone-blue" title="تنسيق الأعمدة"><i class="fas fa-columns"></i></button>
                 <button id="cellColorBtn" class="btn btn-light btn-sm rounded-circle shadow-sm flex-shrink-0 tone-violet" title="تلوين الخط / الخلية"><i class="fas fa-palette"></i></button>
@@ -5172,7 +5171,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         if (!fullDataset.length) {
             // اليومية فرغت بالكامل: صفّر حالتها حتى لا يبقى اسمها في القائمة
             _activeDailyFilter = ''; _serverDailyValue = ''; _activeDailies = []; _dataFromServer = false;
-            var _srb = document.getElementById('serverRefreshBtn'); if (_srb) _srb.style.display = 'none';
             currentTablePage = 1;
         }
         applyFilters();
@@ -9718,7 +9716,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         if (!dailyList.length) {
             _dataFromServer = false;
             _serverDailyValue = '';
-            document.getElementById('serverRefreshBtn').style.display = 'none';
             if (_currentFilePath && fullDataset.length) {
                 showFileName(_currentFilePath.split('\\').pop().split('/').pop(), 'local');
                 applyFilters();
@@ -9757,7 +9754,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 _serverDailyValue = dailyList.length === 1 ? dailyList[0] : '';
                 currentDisplayData = [];
                 showFileName(`اليومية: ${dailyLabel}`, 'server');
-                document.getElementById('serverRefreshBtn').style.display = 'inline-block';
                 buildCaches();
                 _updateArchiveBtnStyle();
                 applyFilters(); refreshSidebar();
@@ -9808,7 +9804,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             _dataFromServer = true;
             _syncLast = Date.now(); syncChipRender();
             _serverDailyValue = dailyList.length === 1 ? dailyList[0] : '';
-            document.getElementById('serverRefreshBtn').style.display = 'inline-block';
             showFileName(`اليومية: ${dailyLabel}`, 'server');
             showLoading(true, 'جاري بناء المؤشرات...', 90);
             await sleep(0);
@@ -9855,7 +9850,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         currentDisplayData = [];
         _dataFromServer = false;
         _serverDailyValue = '';
-        document.getElementById('serverRefreshBtn').style.display = 'none';
         currentTablePage = 1;
         fetchDailyFilterValues();
         applyFilters();
@@ -9894,7 +9888,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             buildStatsCache();
             _dataFromServer = false;
             _serverDailyValue = '';
-            document.getElementById('serverRefreshBtn').style.display = 'none';
             applyFilters();
             refreshSidebar();
         }
@@ -9941,7 +9934,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         }
     }
 
-    document.getElementById('serverRefreshBtn').onclick = refreshServerData;
 
     // ======================== KEYBOARD SHORTCUTS ========================
     window.addEventListener('keydown', (e) => {
