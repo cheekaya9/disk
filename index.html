@@ -5243,17 +5243,31 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         await _reloadAfterFailure(failed.length ? failed[0]['اليومية'] : '');
     }
 
+    // لا تُؤرشف الشحنات المؤجلة أو قيد التوصيل (تبقى نشطة حتى تُنهى حالتها)
+    const ARCHIVE_BLOCKED_STATUSES = ['مؤجل', 'قيد التوصيل'];
+    function _isArchiveBlocked(r) {
+        return !!r && ARCHIVE_BLOCKED_STATUSES.includes(String(r.status || '').trim());
+    }
+
     function bulkArchiveSelected() {
-        const idsToProcess = new Set(selectedIds);
-        const allArchived = [...idsToProcess].every(id => {
+        const allIds = new Set(selectedIds);
+        const allArchived = [...allIds].every(id => {
             const r = fullDataset.find(x => x._id == id);
             return r && r._archived;
         });
+        // عند الأرشفة فقط: نستثني المؤجلة وقيد التوصيل ونعرض عددها
+        const blockedIds = allArchived ? [] : [...allIds].filter(id => _isArchiveBlocked(fullDataset.find(x => x._id == id)));
+        const idsToProcess = new Set([...allIds].filter(id => !blockedIds.includes(id)));
+        const blockedCount = blockedIds.length;
         const action = allArchived ? 'الغاء أرشفة' : 'أرشفة';
         const icon = allArchived ? 'info' : 'question';
+        if (!idsToProcess.size) {
+            Swal.fire({ icon: 'warning', title: 'لا توجد شحنات للأرشفة', text: `كل الشحنات المختارة (${blockedCount}) مؤجلة أو قيد التوصيل ولا يمكن أرشفتها.` });
+            return;
+        }
         Swal.fire({
             title: `${action} الشحنات المختارة؟`,
-            text: `${action} ${idsToProcess.size} شحنة`,
+            html: `${action} ${idsToProcess.size} شحنة` + (blockedCount ? `<br><b style="color:#dc3545">لن تُؤرشف ${blockedCount} شحنة لأنها مؤجلة أو قيد التوصيل</b>` : ''),
             icon: icon,
             showCancelButton: true,
             confirmButtonText: allArchived ? 'نعم، الغاء الأرشفة' : 'نعم، أرشفة',
@@ -5289,7 +5303,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 if (failedRows.length) {
                     await _handleArchiveFailures(failedRows, newVal, action, okCount);
                 } else {
-                    Swal.fire({ icon: 'success', title: `تم ${action} ${okCount} شحنة`, timer: 1500, showConfirmButton: false });
+                    if (blockedCount) Swal.fire({ icon: 'info', title: `تم ${action} ${okCount} شحنة`, html: `لم تُؤرشف <b style="color:#dc3545">${blockedCount}</b> شحنة لأنها مؤجلة أو قيد التوصيل` });
+                    else Swal.fire({ icon: 'success', title: `تم ${action} ${okCount} شحنة`, timer: 1500, showConfirmButton: false });
                 }
             }
         });
