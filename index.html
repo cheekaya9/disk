@@ -7876,60 +7876,13 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     // Prompt user for daily value and fill empty cells
     // يرجع: 'ok' | 'generate' | 'skip' (تجاهل بدون كود) | 'abort' (الغاء فتح الملف)
     async function checkMissingCodes() {
-        if (!fullDataset.length) { console.log('DEBUG checkMissingCodes: no data'); return 'ok'; }
-        var withCode = fullDataset.filter(r => r.code && String(r.code).trim());
+        if (!fullDataset.length) return 'ok';
+        // المطابقة تتم بكود الشحنة (اليومية + كود الشحنة). الشحنات بدون كود تأخذ كوداً جديداً تلقائياً ولا تُتخطى
         var withoutCode = fullDataset.filter(r => !r.code || !String(r.code).trim());
-        console.log('DEBUG checkMissingCodes: with=' + withCode.length + ' without=' + withoutCode.length);
         if (!withoutCode.length) return 'ok';
-        var result = await Swal.fire({
-            icon: 'info',
-            title: 'فحص أكواد الشحنات',
-            html: '<div style="text-align:center;font-size:1.1rem">' +
-                '<div style="background:#d1fae5;color:#065f46;border-radius:12px;padding:12px;margin:8px 0">' +
-                '<strong>' + withCode.length + '</strong> شحنة لديها كود</div>' +
-                '<div style="background:#fee2e2;color:#991b1b;border-radius:12px;padding:12px;margin:8px 0">' +
-                '<strong>' + withoutCode.length + '</strong> شحنة بدون كود</div></div>',
-            showCancelButton: true,
-            showCloseButton: true,
-            confirmButtonText: 'توليد أكواد للشحنات الفارغة',
-            cancelButtonText: 'تخطي',
-            confirmButtonColor: '#059669'
-        });
-        // زر X (أو Esc): الغاء فتح الملف بالكامل
-        if (!result.isConfirmed && result.dismiss !== 'cancel') return 'abort';
-        if (result.isConfirmed) {
-            _generateCodesFor(withoutCode);
-            return 'generate';
-        }
-        // تخطي: تحذير وتأكيد قبل تجاهل الشحنات بدون كود
-        var w = await Swal.fire({
-            icon: 'warning',
-            title: 'تنبيه قبل التخطي',
-            html: '<div style="text-align:center;font-size:1.05rem">سيتم <strong>تجاهل ' + withoutCode.length + ' شحنة</strong> ليس لها كود.<br>' +
-                'لن تُعرض هذه الشحنات ولن تُرفع إلى السيرفر.<br><br>هل توافق؟</div>',
-            showCancelButton: true,
-            showDenyButton: true,
-            showCloseButton: true,
-            confirmButtonText: 'موافق، تجاهلها',
-            denyButtonText: 'توليد أكواد بدلاً من ذلك',
-            cancelButtonText: 'الغاء العملية',
-            confirmButtonColor: '#dc2626',
-            denyButtonColor: '#059669'
-        });
-        if (w.isConfirmed) {
-            var keepRows = fullDataset.filter(function(r) { return r.code && String(r.code).trim(); });
-            if (!keepRows.length) {
-                Swal.fire({ icon: 'info', title: 'لا توجد شحنات', text: 'كل الشحنات في الملف بدون كود، تم الغاء فتح الملف.' });
-                return 'abort';
-            }
-            fullDataset = keepRows;
-            return 'skip';
-        }
-        if (w.isDenied) {
-            _generateCodesFor(withoutCode);
-            return 'generate';
-        }
-        return 'abort';
+        _generateCodesFor(withoutCode);
+        Swal.fire({ icon: 'info', title: 'تم توليد أكواد', text: 'تم توليد كود جديد لـ ' + withoutCode.length + ' شحنة بدون كود', timer: 2500, showConfirmButton: false });
+        return 'generate';
     }
 
     async function fillDailyColumn() {
