@@ -2485,7 +2485,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             <div class="sidebar-content">
                 <div class="sb-actions-box">
                     <div class="p-2 border-bottom sb-actions-grid">
-                        <button id="loadExcelBtn" class="btn btn-primary btn-sm rounded-pill w-100"><i class="fas fa-folder-open me-1"></i> فتح ملف</button>
+                        <button id="loadExcelBtn" class="btn btn-primary btn-sm rounded-pill w-100"><i class="fas fa-plus me-1"></i> إضافة</button>
                         <button id="bulkUpdateBtn" class="btn btn-outline-primary btn-sm rounded-pill w-100">
                             <i class="fas fa-cloud-download-alt me-1"></i> تحديث جماعي
                         </button>
@@ -3487,10 +3487,11 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         return res.value;
     }
 
-    async function extractShipmentRows(workbook, fileName) {
+    async function extractShipmentRows(workbook, fileName, opts) {
         const found = findHeaderCandidates(workbook);
         showLoading(false);
-        const choice = await chooseImportSource(workbook, found);
+        // البيانات الملصوقة من نافذة «إضافة»: الورقة الأولى وصف الرؤوس الأول معروفان، فلا نسأل المستخدم
+        const choice = (opts && opts.skipChoose) ? { sheet: workbook.SheetNames[0], sheetIndex: 0, headerRow: 0 } : await chooseImportSource(workbook, found);
         if (!choice) return { cancelled: true };
         showLoading(true, 'جاري قراءة البيانات...', 50);
         const ws = choice.pasted ? choice.ws : workbook.Sheets[choice.sheet];
@@ -3548,7 +3549,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     await sleep(0);
                     const data = new Uint8Array(e.target.result);
                     const workbook = readWorkbookFile(data, file.name);
-                    const ext = await extractShipmentRows(workbook, file.name);
+                    const ext = await extractShipmentRows(workbook, file.name, { skipChoose: !!file._pasted });
                     if (ext.cancelled) { showLoading(false); return; }
                     if (ext.error) { showLoading(false); Swal.fire('تحذير', ext.error, 'warning'); return; }
                     if (ext.readOnlySource) _currentFilePath = ''; // never save back into the source workbook
@@ -3629,13 +3630,6 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     console.log('DEBUG handleFile: fullDataset=' + fullDataset.length);
                     try {
                         showLoading(false);
-                    const _mcAction = await checkMissingCodes();
-                    if (_mcAction === 'abort') {
-                        // الغاء كامل لفتح الملف
-                        fullDataset = []; currentDisplayData = []; _gateTable = false;
-                        showFileName(''); renderTable();
-                        return;
-                    }
                     // طلب إدخال اليومية ورفع إلى السيرفر
                     // اسم اليومية تلقائيًا: اسم ملف الإكسل بدون الامتداد (قابل للتعديل)
                     // إن كان فارغًا: الأكثر تكرارًا في عمود اليومية، وإلا آخر يومية مستخدمة
@@ -3646,15 +3640,34 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                         Object.keys(_dcount).forEach(function (k) { if (_dcount[k] > _bestN) { _bestN = _dcount[k]; _autoDaily = k; } });
                     }
                     if (!_autoDaily) _autoDaily = localStorage.getItem('daily_name') || '';
-                    const { value: dailyVal, isConfirmed: dailyConfirmed } = await Swal.fire({
-                        icon: 'question', title: 'اليومية',
-                        text: 'اسم اليومية (مأخوذ من اسم الملف، يمكنك تغييره):',
-                        input: 'text',
-                        inputPlaceholder: 'مثال: اليومية الأولى',
-                        inputValue: _autoDaily,
-                        showCancelButton: true, confirmButtonText: 'رفع إلى السيرفر', cancelButtonText: 'تجاهل',
-                        preConfirm: v => { if (!v.trim()) { Swal.showValidationMessage('الرجاء إدخال قيمة'); } }
+                    // نافذة التأكيد: توليد أكواد للشحنات بلا كود + اسم اليومية (كتابة أو اختيار من النشطة)
+                    if (file && file._pasted) _autoDaily = localStorage.getItem('daily_name') || '';
+                    const _noCodeRows = fullDataset.filter(r => !r.code || !String(r.code).trim());
+                    const _activeDailies = await _getActiveDailyNames();
+                    const _dlgRes = await Swal.fire({
+                        title: 'تأكيد الإضافة', width: 560,
+                        html: '<div dir="rtl" class="text-end">' +
+                            (_noCodeRows.length ? '<div class="alert alert-warning py-2 small mb-3"><i class="fas fa-barcode me-1"></i> يوجد <b>' + _noCodeRows.length + '</b> شحنة بدون كود، سيتم توليد كود جديد لها. هل تريد المتابعة؟</div>' : '<div class="alert alert-success py-2 small mb-3"><i class="fas fa-check-circle me-1"></i> كل الشحنات (' + fullDataset.length + ') لها أكواد.</div>') +
+                            '<label class="form-label small fw-bold">اسم اليومية</label>' +
+                            '<input id="addDailyInput" class="form-control mb-2" placeholder="اكتب اسم يومية جديدة..." value="' + String(_autoDaily || '').replace(/"/g, '&quot;') + '">' +
+                            '<div class="text-center text-muted small my-1">أو اختر من اليوميات النشطة</div>' +
+                            '<select id="addDailySelect" class="form-select"><option value="">اختر يومية نشطة...</option>' +
+                            _activeDailies.map(function (d) { return '<option value="' + String(d).replace(/"/g, '&quot;') + '">' + String(d).replace(/</g, '&lt;') + '</option>'; }).join('') +
+                            '</select></div>',
+                        showCancelButton: true, showCloseButton: true, confirmButtonText: 'تأكيد وإضافة', cancelButtonText: 'رجوع',
+                        didOpen: function () {
+                            var sel = document.getElementById('addDailySelect'), inp = document.getElementById('addDailyInput');
+                            sel.onchange = function () { if (sel.value) inp.value = sel.value; };
+                            inp.oninput = function () { if (sel.value !== inp.value) sel.value = ''; };
+                        },
+                        preConfirm: function () {
+                            var v = String(document.getElementById('addDailyInput').value || '').trim();
+                            if (!v) { Swal.showValidationMessage('اكتب اسم اليومية أو اخترها من القائمة'); return false; }
+                            return v;
+                        }
                     });
+                    const dailyVal = _dlgRes.value, dailyConfirmed = _dlgRes.isConfirmed;
+                    if (dailyConfirmed && _noCodeRows.length) _generateCodesFor(_noCodeRows);
                     _gateTable = false; // تم اختيار اليومية (أو الغاء): تظهر البيانات الآن
                     if (dailyConfirmed && dailyVal) {
                         const dailyText = dailyVal.trim();
@@ -7885,6 +7898,86 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         return 'generate';
     }
 
+    // أسماء اليوميات النشطة (فيها شحنات غير مؤرشفة) من قائمة اليوميات المخزنة مؤقتاً
+    async function _getActiveDailyNames() {
+        try {
+            if (!_dailyValuesCache && typeof fetchDailyFilterValues === 'function') await fetchDailyFilterValues(false);
+            var c = _dailyValuesCache;
+            if (!c || !c.dailyMap) return [];
+            return (c.values || []).filter(function (v) { var m = c.dailyMap[v]; return m && m.archived < m.total; });
+        } catch (e) { return []; }
+    }
+
+    // تحليل نص ملصوق (جدول منسوخ من إكسل: خلايا مفصولة بـ Tab) إلى مصفوفة صفوف
+    function _parsePastedTable(text) {
+        var rows = [], row = [], cell = '', inQ = false, t = String(text || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        for (var i = 0; i < t.length; i++) {
+            var ch = t[i];
+            if (inQ) {
+                if (ch === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
+                else cell += ch;
+            } else if (ch === '"' && cell === '') inQ = true;
+            else if (ch === '\t') { row.push(cell); cell = ''; }
+            else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+            else cell += ch;
+        }
+        if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+        return rows.filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); });
+    }
+
+    function _pasteHeaderStats(rows) {
+        var headers = rows.length ? rows[0].map(function (h) { return String(h || '').trim(); }).filter(Boolean) : [];
+        var known = headers.filter(function (h) { return allPossibleColumns.includes(h) || colMap[h]; });
+        var hasSender = headers.some(function (h) { return colMap[h] === 'sender' || h === 'sender'; });
+        return { headers: headers, known: known, unknown: headers.filter(function (h) { return known.indexOf(h) === -1; }), hasSender: hasSender };
+    }
+
+    async function openPasteDialog() {
+        var res = await Swal.fire({
+            title: 'لصق البيانات', width: 640, showCancelButton: true, showCloseButton: true,
+            confirmButtonText: 'متابعة', cancelButtonText: 'إلغاء',
+            html: '<textarea id="pasteDataArea" dir="rtl" class="form-control" rows="8" style="font-size:12px" placeholder="الصق هنا الجدول مع صف رؤوس الأعمدة (اسم العميل، الهاتف، العنوان، ...)"></textarea><p id="pasteDataHint" class="text-muted small mt-2 mb-0 text-end">انسخ الجدول من إكسل مع صف رؤوس الأعمدة ثم الصقه هنا.</p>',
+            didOpen: function () {
+                var ta = document.getElementById('pasteDataArea'), hint = document.getElementById('pasteDataHint');
+                ta.oninput = function () {
+                    var rows = _parsePastedTable(ta.value);
+                    if (!rows.length) { hint.textContent = 'انسخ الجدول من إكسل مع صف رؤوس الأعمدة ثم الصقه هنا.'; return; }
+                    var st = _pasteHeaderStats(rows);
+                    hint.innerHTML = 'تم التعرف على <b>' + st.known.length + '</b> عمود و<b>' + Math.max(0, rows.length - 1) + '</b> صف' +
+                        (st.unknown.length ? ' — أعمدة غير معروفة (ستُضاف كأعمدة إضافية): ' + st.unknown.map(function (u) { return String(u).replace(/</g, '&lt;'); }).join('، ') : '') +
+                        (st.hasSender ? '' : ' — <span class="text-danger">لا يوجد عمود «الراسل»</span>');
+                };
+            },
+            preConfirm: function () {
+                var rows = _parsePastedTable(document.getElementById('pasteDataArea').value);
+                if (rows.length < 2) { Swal.showValidationMessage('الصق الجدول مع صف الرؤوس وصف بيانات واحد على الأقل'); return false; }
+                var st = _pasteHeaderStats(rows);
+                if (!st.known.length) { Swal.showValidationMessage('لم يتم التعرف على أي عمود من رؤوس الجدول'); return false; }
+                if (!st.hasSender) { Swal.showValidationMessage('يجب أن يحتوي الجدول على عمود «الراسل»'); return false; }
+                return rows;
+            }
+        });
+        if (!res.isConfirmed || !res.value) return;
+        var ws = XLSX.utils.aoa_to_sheet(res.value);
+        var wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+        var out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        var f = new File([out], 'لصق.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        f._pasted = true;
+        await handleFile(f);
+    }
+
+    async function openAddDialog() {
+        await Swal.fire({
+            title: 'إضافة شحنات', width: 520, showConfirmButton: false, showCloseButton: true,
+            html: '<div class="d-grid gap-2" dir="rtl"><button type="button" id="addOpenExcelBtn" class="btn btn-primary rounded-pill py-3"><i class="fas fa-file-excel me-2"></i> فتح ملف إكسل</button><button type="button" id="addPasteBtn" class="btn btn-outline-primary rounded-pill py-3"><i class="fas fa-paste me-2"></i> لصق بيانات</button></div><p class="text-muted small mt-3 mb-0">عند اللصق: انسخ الجدول مع صف رؤوس الأعمدة، وسيتم إدخال كل عمود حسب اسمه.</p>',
+            didOpen: function () {
+                document.getElementById('addOpenExcelBtn').onclick = function () { Swal.close(); document.getElementById('excelFileInput').click(); };
+                document.getElementById('addPasteBtn').onclick = function () { Swal.close(); setTimeout(openPasteDialog, 50); };
+            }
+        });
+    }
+
     async function fillDailyColumn() {
         if (!fullDataset.length) { console.log('DEBUG fillDailyColumn: no data'); return; }
         const hasEmpty = fullDataset.some(r => !String(r.daily || '').trim());
@@ -7937,7 +8030,7 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
     document.getElementById('exportVisibleOption').onclick = () => { document.getElementById('exportDialogOverlay').hidden = true; exportVisible(); };
     document.getElementById('exportDialogOverlay').addEventListener('click', function(e) { if (e.target === e.currentTarget) this.hidden = true; });
     document.getElementById('closeExportDialogBtn').onclick = () => { document.getElementById('exportDialogOverlay').hidden = true; };
-    document.getElementById('loadExcelBtn').onclick = () => document.getElementById('excelFileInput').click();
+    document.getElementById('loadExcelBtn').onclick = () => openAddDialog();
     document.getElementById('excelFileInput').onchange = async (e) => {
         await handleFile(e.target.files[0]);
         e.target.value = '';
