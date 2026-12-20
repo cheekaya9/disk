@@ -3644,6 +3644,18 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                     if (file && file._pasted) _autoDaily = localStorage.getItem('daily_name') || '';
                     const _noCodeRows = fullDataset.filter(r => !r.code || !String(r.code).trim());
                     const _activeDailies = await _getActiveDailyNames();
+                    let dailyVal, dailyConfirmed;
+                    if (file && file._pasted && file._dailyName) {
+                        // الملصوق: اليومية اختيرت في نافذة اللصق، نؤكد فقط توليد الأكواد
+                        dailyVal = file._dailyName;
+                        if (_noCodeRows.length) {
+                            const _cr = await Swal.fire({
+                                title: 'تأكيد الإضافة', width: 520, showCancelButton: true, showCloseButton: true, confirmButtonText: 'تأكيد وإضافة', cancelButtonText: 'رجوع',
+                                html: '<div dir="rtl" class="text-end"><div class="alert alert-warning py-2 small mb-2"><i class="fas fa-barcode me-1"></i> يوجد <b>' + _noCodeRows.length + '</b> شحنة بدون كود، سيتم توليد كود جديد لها. هل تريد المتابعة؟</div><div class="small text-muted">اليومية: <b class="text-dark">' + _escHtml(dailyVal) + '</b> — عدد الشحنات: <b class="text-dark">' + fullDataset.length + '</b></div></div>'
+                            });
+                            dailyConfirmed = _cr.isConfirmed;
+                        } else dailyConfirmed = true;
+                    } else {
                     const _dlgRes = await Swal.fire({
                         title: 'تأكيد الإضافة', width: 560,
                         html: '<div dir="rtl" class="text-end">' +
@@ -3666,7 +3678,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                             return v;
                         }
                     });
-                    const dailyVal = _dlgRes.value, dailyConfirmed = _dlgRes.isConfirmed;
+                    dailyVal = _dlgRes.value; dailyConfirmed = _dlgRes.isConfirmed;
+                    }
                     if (dailyConfirmed && _noCodeRows.length) _generateCodesFor(_noCodeRows);
                     _gateTable = false; // تم اختيار اليومية (أو الغاء): تظهر البيانات الآن
                     if (dailyConfirmed && dailyVal) {
@@ -7932,38 +7945,84 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
         return { headers: headers, known: known, unknown: headers.filter(function (h) { return known.indexOf(h) === -1; }), hasSender: hasSender };
     }
 
+    var _PASTE_COLS = ['اسم العميل', 'العنوان', 'الزون', 'المنتج', 'الهاتف', 'هاتف بديل', 'المبلغ', 'الراسل', 'كود الشحنة', 'المندوب'];
+    function _escHtml(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function _pasteColFound(name, headers) {
+        return headers.some(function (h) { return h === name || (colMap[h] && colMap[h] === colMap[name]); });
+    }
+
     async function openPasteDialog() {
+        var activeDailies = await _getActiveDailyNames();
+        var chipsHtml = function (headers) {
+            return _PASTE_COLS.map(function (c) {
+                var ok = _pasteColFound(c, headers);
+                return '<span class="badge rounded-pill ' + (ok ? 'text-bg-success' : 'text-bg-light border text-muted') + ' me-1 mb-1" style="font-size:12px;font-weight:600">' + (ok ? '<i class="fas fa-check me-1"></i>' : '') + c + '</span>';
+            }).join('');
+        };
         var res = await Swal.fire({
-            title: 'لصق البيانات', width: 640, showCancelButton: true, showCloseButton: true,
+            title: 'لصق الشحنات', width: 680, showCancelButton: true, showCloseButton: true,
             confirmButtonText: 'متابعة', cancelButtonText: 'إلغاء',
-            html: '<textarea id="pasteDataArea" dir="rtl" class="form-control" rows="8" style="font-size:12px" placeholder="الصق هنا الجدول مع صف رؤوس الأعمدة (اسم العميل، الهاتف، العنوان، ...)"></textarea><p id="pasteDataHint" class="text-muted small mt-2 mb-0 text-end">انسخ الجدول من إكسل مع صف رؤوس الأعمدة ثم الصقه هنا.</p>',
+            html: '<div dir="rtl" class="text-end">' +
+                '<div class="row g-2 mb-2"><div class="col-7"><label class="form-label small fw-bold mb-1">اسم اليومية</label><input id="pasteDailyInput" class="form-control form-control-sm" placeholder="اكتب اسم اليومية..." value="' + _escHtml(localStorage.getItem('daily_name') || '') + '"></div>' +
+                '<div class="col-5"><label class="form-label small fw-bold mb-1">أو اختر نشطة</label><select id="pasteDailySelect" class="form-select form-select-sm"><option value="">اختر...</option>' + activeDailies.map(function (d) { return '<option value="' + _escHtml(d) + '">' + _escHtml(d) + '</option>'; }).join('') + '</select></div></div>' +
+                '<div class="d-flex align-items-center justify-content-between mb-1"><label class="form-label small fw-bold mb-0">أعمدة الجدول المطلوبة</label><button type="button" id="pasteClipBtn" class="btn btn-sm btn-primary rounded-pill px-3"><i class="fas fa-paste me-1"></i> لصق من الحافظة</button></div>' +
+                '<div id="pasteChips" class="mb-2" style="line-height:2">' + chipsHtml([]) + '</div>' +
+                '<textarea id="pasteDataArea" dir="rtl" class="form-control" rows="6" style="font-size:12px" placeholder="الصق هنا الجدول مع صف رؤوس الأعمدة، أو اضغط «لصق من الحافظة»"></textarea>' +
+                '<div id="pastePreview" class="mt-2"></div>' +
+                '<p id="pasteDataHint" class="text-muted small mt-2 mb-0 text-end">انسخ الجدول من إكسل مع صف رؤوس الأعمدة.</p></div>',
             didOpen: function () {
                 var ta = document.getElementById('pasteDataArea'), hint = document.getElementById('pasteDataHint');
-                ta.oninput = function () {
+                var chips = document.getElementById('pasteChips'), prev = document.getElementById('pastePreview');
+                var sel = document.getElementById('pasteDailySelect'), inp = document.getElementById('pasteDailyInput');
+                sel.onchange = function () { if (sel.value) inp.value = sel.value; };
+                inp.oninput = function () { if (sel.value !== inp.value) sel.value = ''; };
+                var refresh = function () {
                     var rows = _parsePastedTable(ta.value);
-                    if (!rows.length) { hint.textContent = 'انسخ الجدول من إكسل مع صف رؤوس الأعمدة ثم الصقه هنا.'; return; }
+                    if (!rows.length) { chips.innerHTML = chipsHtml([]); prev.innerHTML = ''; hint.className = 'text-muted small mt-2 mb-0 text-end'; hint.textContent = 'انسخ الجدول من إكسل مع صف رؤوس الأعمدة.'; return; }
                     var st = _pasteHeaderStats(rows);
-                    hint.innerHTML = 'تم التعرف على <b>' + st.known.length + '</b> عمود و<b>' + Math.max(0, rows.length - 1) + '</b> صف' +
-                        (st.unknown.length ? ' — أعمدة غير معروفة (ستُضاف كأعمدة إضافية): ' + st.unknown.map(function (u) { return String(u).replace(/</g, '&lt;'); }).join('، ') : '') +
+                    chips.innerHTML = chipsHtml(st.headers);
+                    var hdr = rows[0], body = rows.slice(1, 6);
+                    prev.innerHTML = '<div style="max-height:150px;overflow:auto" class="border rounded"><table class="table table-sm table-bordered mb-0" style="font-size:11px"><thead class="table-light"><tr>' +
+                        hdr.map(function (h) { return '<th>' + _escHtml(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+                        body.map(function (r) { return '<tr>' + hdr.map(function (_, i) { return '<td>' + _escHtml(r[i]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+                    var missing = _PASTE_COLS.filter(function (c) { return !_pasteColFound(c, st.headers); });
+                    hint.className = 'small mt-2 mb-0 text-end';
+                    hint.innerHTML = '<b>' + st.known.length + '</b> أعمدة معروفة و<b>' + Math.max(0, rows.length - 1) + '</b> صف' +
+                        (missing.length ? ' — غير موجودة: ' + missing.join('، ') + ' (ستبقى فارغة)' : '') +
+                        (st.unknown.length ? ' — أعمدة غير معروفة (ستُضاف كأعمدة إضافية): ' + st.unknown.map(_escHtml).join('، ') : '') +
                         (st.hasSender ? '' : ' — <span class="text-danger">لا يوجد عمود «الراسل»</span>');
+                };
+                ta.oninput = refresh;
+                document.getElementById('pasteClipBtn').onclick = async function () {
+                    try {
+                        var txt = await navigator.clipboard.readText();
+                        if (!String(txt || '').trim()) { hint.className = 'text-danger small mt-2 mb-0 text-end'; hint.textContent = 'الحافظة فارغة. انسخ الجدول من إكسل أولاً.'; return; }
+                        ta.value = txt; refresh();
+                    } catch (e) {
+                        hint.className = 'text-danger small mt-2 mb-0 text-end';
+                        hint.textContent = 'تعذّر القراءة من الحافظة، الصق الجدول يدوياً في المربع.';
+                    }
                 };
             },
             preConfirm: function () {
+                var daily = String(document.getElementById('pasteDailyInput').value || '').trim();
+                if (!daily) { Swal.showValidationMessage('اكتب اسم اليومية أو اخترها من القائمة'); return false; }
                 var rows = _parsePastedTable(document.getElementById('pasteDataArea').value);
                 if (rows.length < 2) { Swal.showValidationMessage('الصق الجدول مع صف الرؤوس وصف بيانات واحد على الأقل'); return false; }
                 var st = _pasteHeaderStats(rows);
                 if (!st.known.length) { Swal.showValidationMessage('لم يتم التعرف على أي عمود من رؤوس الجدول'); return false; }
                 if (!st.hasSender) { Swal.showValidationMessage('يجب أن يحتوي الجدول على عمود «الراسل»'); return false; }
-                return rows;
+                return { rows: rows, daily: daily };
             }
         });
         if (!res.isConfirmed || !res.value) return;
-        var ws = XLSX.utils.aoa_to_sheet(res.value);
+        var ws = XLSX.utils.aoa_to_sheet(res.value.rows);
         var wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
         var out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
         var f = new File([out], 'لصق.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
         f._pasted = true;
+        f._dailyName = res.value.daily;
         await handleFile(f);
     }
 
