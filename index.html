@@ -6048,6 +6048,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             const item = { _id: i };
             for (const arabicKey in r) {
                 if (arabicKey === 'id' || arabicKey === 'created_at') continue;
+                // عمود code في قاعدة البيانات مستقل عن «كود الشحنة»، فلا يُكتب فوق الكود الحالي
+                if (arabicKey === 'code') continue;
                 const internalKey = colMap[arabicKey] || arabicKey;
                 item[internalKey] = r[arabicKey] != null ? String(r[arabicKey]) : '';
             }
@@ -7103,6 +7105,8 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
             const item = { _id: i };
             for (const arabicKey in r) {
                 if (arabicKey === 'id' || arabicKey === 'created_at') continue;
+                // عمود code في قاعدة البيانات مستقل عن «كود الشحنة»، فلا يُكتب فوق الكود الحالي
+                if (arabicKey === 'code') continue;
                 const internalKey = colMap[arabicKey] || arabicKey;
                 item[internalKey] = r[arabicKey] != null ? String(r[arabicKey]) : '';
             }
@@ -9806,7 +9810,9 @@ body.bulk-resizing,body.bulk-resizing *{cursor:var(--bulk-rs-cursor, ew-resize)!
                 const item = { _id: i, _dbId: r.id != null ? r.id : '' };
                 for (const arabicKey in r) {
                     if (arabicKey === 'id' || arabicKey === 'created_at') continue;
-                    const internalKey = colMap[arabicKey] || arabicKey;
+                    // عمود code في قاعدة البيانات مستقل عن «كود الشحنة»، فلا يُكتب فوق الكود الحالي
+                if (arabicKey === 'code') continue;
+                const internalKey = colMap[arabicKey] || arabicKey;
                     item[internalKey] = r[arabicKey] != null ? String(r[arabicKey]) : '';
                 }
                 item.phone = normalizePhone(item.phone);
